@@ -51,7 +51,7 @@
 - [x] 7.1 擴充 `core/tests/test_secrets.py`（design D16）：Google 用戶端密鑰、加密金鑰、FakeGoogle 發出的 access／refresh token 與授權碼，不得出現在連結、回呼、讀取、標註保存、預覽、確認、錯誤等回應內容、轉址網址與紀錄中；資料庫中沒有明文權杖。驗證：測試通過。
 - [x] 7.2 README 加入「Google Cloud OAuth 用戶端設定」（建立專案、啟用 Google Sheets API、同意畫面「測試」模式與測試使用者、網頁應用程式用戶端與重新導向 URI `http://localhost:8000/teacher/google/callback/`、把用戶端 ID／密鑰／加密金鑰填入 `.env`、測試模式 7 天失效、請一直使用同一個 Google Cloud 專案、老師須用 localhost 開啟），以及本 change 的人工驗證清單（對應六份 spec 的 scenario，含標註編輯器的逐題切換、總覽、縮放、窄螢幕面板，真實 Google 的插入列欄後帶回、刪除欄後提醒、只有檢視權限、版本記錄確認試算表未變、中斷連結後 Google「第三方存取」已移除）。驗證：依 README 可從全新 `.env` 完成「連結 Google → 讀取單題範例 → 標註 6 題 → 預覽 → 確認匯入 → 插入 2 列後重新匯入」。
 - [x] 7.3 執行 `python manage.py test --settings=buzzer.settings_test` 與 `openspec validate sheets-question-import --strict` 並記錄結果；交由使用者依人工驗證清單操作。驗證：自動測試全數通過、驗證通過，使用者回報人工驗證結果。
-- [ ] 7.4 經使用者確認後 commit、推送 branch，並提供 pull request 的標題與內文（使用者在 GitHub 網頁開 PR），說明對應的 SpecKit 功能（003 與 006 的標註逐題切換）。驗證：GitHub 上可看到該 branch。
+- [x] 7.4 經使用者確認後 commit、推送 branch，並提供 pull request 的標題與內文（使用者在 GitHub 網頁開 PR），說明對應的 SpecKit 功能（003 與 006 的標註逐題切換）。驗證：GitHub 上可看到該 branch。
 
 ## Workflow follow-up
 
