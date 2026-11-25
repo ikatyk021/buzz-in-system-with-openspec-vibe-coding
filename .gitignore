@@ -1,0 +1,27 @@
+# 機敏設定（只放在本機）
+.env
+.env.*
+!.env.example
+client_secret*.json
+
+# Python／虛擬環境
+.venv/
+__pycache__/
+*.py[cod]
+
+# 本機資料庫與收集後的靜態檔
+*.sqlite3
+*.sqlite3-*
+staticfiles/
+
+# 課程文件（內含助教聯絡資料，不公開）
+docs/requirements.pdf
+
+# 編輯器與系統檔
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code 本機設定
+.claude/
