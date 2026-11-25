@@ -4,4 +4,5 @@ urlpatterns = [
     path("", include("core.urls")),
     path("", include("accounts.urls")),
     path("", include("teams.urls")),
+    path("", include("questions.urls")),
 ]

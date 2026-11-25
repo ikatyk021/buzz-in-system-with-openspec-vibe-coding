@@ -1,0 +1,49 @@
+{# 進行中的標註（question-import、question-annotation spec）。格子與標註區由 static/js/annotation.js 畫出。 #}
+<section class="card" aria-labelledby="draft-title" data-draft>
+  <div class="question-row question-row--between">
+    <h3 id="draft-title" class="card__title break-all">{{ draft.spreadsheet_title }}／{{ draft.sheet_title }}</h3>
+    <span class="text-sm" role="status" data-save-status></span>
+  </div>
+
+  <div class="stack-sm">
+    {% if draft.restored_count %}
+      <div class="status" role="status">
+        <p>已帶回上次的標註（{{ draft.restored_count }} 題）</p>
+        {% if draft.restore_warnings_json %}
+          <ul class="bullet-list text-sm">
+            {% for w in draft.restore_warnings_json %}<li>{{ w.message }}（{{ w.hint }}）</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if preview_error %}
+      <div class="error" role="alert">
+        <p class="error__message">{{ preview_error.message }}（共 {{ preview_issues.totalIssues }} 項）</p>
+        <p class="error__hint">{{ preview_error.hint }}</p>
+        <ul class="error__list bullet-list">
+          {% for i in preview_issues.issues %}<li>{{ i.message }}（{{ i.hint }}）</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+    {% include "questions/_draft_errors.html" %}
+
+    <div data-save-error></div>
+    <div>
+      <a class="btn btn--primary" href="{% url 'question_draft_preview' draft.id %}" data-preview-link>預覽匯入</a>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="error" role="alert">
+      <p class="error__message">標註畫面需要 JavaScript</p>
+      <p class="error__hint">請開啟瀏覽器的 JavaScript 後重新整理頁面</p>
+    </div>
+  </noscript>
+
+  {# 640px 以上：格子在左、標註區在右；未滿 640px：上下排列，標註區為底部可收合面板 #}
+  <div class="annotate" id="annotation-app">
+    <div class="annotate__grid" data-grid-area></div>
+    <div class="annotate__panel" data-panel-area></div>
+  </div>
+</section>

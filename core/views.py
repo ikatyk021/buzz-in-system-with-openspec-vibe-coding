@@ -14,9 +14,3 @@ def home(request):
 def teacher_activity(request):
     """老師主頁「搶答活動」。內容在 buzzer-activity-core 加入（design D8）。"""
     return render(request, "core/teacher_activity.html", {"nav_current": "activity"})
-
-
-@teacher_required
-def teacher_questions(request):
-    """「題目管理」。內容在 sheets-question-import 加入（design D8）。"""
-    return render(request, "core/teacher_questions.html", {"nav_current": "questions"})

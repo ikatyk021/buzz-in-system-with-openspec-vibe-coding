@@ -1,0 +1,29 @@
+{% extends "teacher_base.html" %}
+{% load static %}
+{# 題目管理：由上而下為 Google 帳號、匯入學習單、進行中的標註或預覽、目前題目集（teacher-navigation spec「題目管理畫面」） #}
+{% block title %}題目管理｜課程搶答系統{% endblock %}
+{% block page_title %}題目管理{% endblock %}
+{% block main_class %} site-main--wide{% endblock %}
+{% block content %}
+<div class="stack">
+  {% include "questions/_google.html" %}
+  {% include "questions/_import.html" %}
+  {% if preview %}
+    {% include "questions/_preview.html" %}
+  {% elif draft %}
+    {% include "questions/_draft.html" %}
+  {% elif flash.draft %}
+    {# 草稿已失效或正在確認匯入時，錯誤仍要顯示 #}
+    <section class="card" aria-label="匯入結果"><div class="stack-sm">{% include "questions/_draft_errors.html" %}</div></section>
+  {% endif %}
+  {% include "questions/_question_set.html" %}
+</div>
+{% endblock %}
+{% block after_body %}
+  {{ block.super }}
+  {% if draft_payload and not preview %}
+    {{ draft_payload|json_script:"annotation-draft" }}
+    <script src="{% static 'js/annotation.js' %}" defer></script>
+  {% endif %}
+  <script src="{% static 'js/submit-once.js' %}" defer></script>
+{% endblock %}

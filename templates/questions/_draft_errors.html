@@ -1,0 +1,10 @@
+{# 確認匯入或預覽失敗後的錯誤（PRG 後顯示）；問題清單最多 50 項並註明總數 #}
+{% for item in flash.draft %}
+  <div class="error" role="alert">
+    <p class="error__message">{{ item.message }}{% if item.total %}（共 {{ item.total }} 項）{% endif %}</p>
+    {% if item.hint %}<p class="error__hint">{{ item.hint }}</p>{% endif %}
+    {% if item.issues %}
+      <ul class="error__list bullet-list">{% for i in item.issues %}<li>{{ i.message }}（{{ i.hint }}）</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+{% endfor %}

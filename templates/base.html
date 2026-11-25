@@ -28,7 +28,7 @@
         {% endif %}
       </div>
     </header>
-    <main class="site-main">
+    <main class="site-main{% block main_class %}{% endblock %}">
       <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
       {% include "components/messages.html" %}
       {% block content %}{% endblock %}

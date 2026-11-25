@@ -271,6 +271,16 @@ class NoBulkFeaturesTests(TestCase):
                 "group_assign",
                 "student_home",
                 "student_group_select",
+                # sheets-question-import：題目匯入與 Google 帳號連結（沒有名單匯入、刪除帳號等功能）
+                "question_read",
+                "question_draft_annotations",
+                "question_draft_preview",
+                "question_draft_confirm",
+                "question_set_reimport",
+                "question_set_clear",
+                "google_connect",
+                "google_callback",
+                "google_disconnect",
             },
         )
 
