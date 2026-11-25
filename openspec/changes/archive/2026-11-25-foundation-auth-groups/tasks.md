@@ -7,7 +7,7 @@
 - [x] 1.1 在 repo 根目錄執行 `git init`（預設分支 `main`），建立 `.gitignore`：`.env`、`.venv/`、`__pycache__/`、`*.sqlite3`、`staticfiles/`、`client_secret*.json`、`docs/requirements.pdf`（課程文件，內含助教聯絡資料，不公開）；設定 remote `origin` 為 `https://github.com/ikatyk021/buzz-in-system-with-openspec-vibe-coding.git`。驗證：`git remote -v` 顯示該網址，建立一個測試用 `.env` 後 `git status` 不會列出它。
 - [x] 1.2 以 `py -3.12 -m venv .venv` 建立虛擬環境；建立 `requirements.txt`，鎖定 Django 5.2.x、python-dotenv、whitenoise 的確切版本並安裝。驗證：`python -m django --version` 顯示 5.2.x。
 - [x] 1.3 依 design D2 建立 Django 專案 `buzzer` 與 app `core`、`accounts`、`teams`，不安裝 `django.contrib.admin`。驗證：目錄結構與 D2 相同，`INSTALLED_APPS` 不含 admin。
-- [ ] 1.4 經使用者確認後，把 `openspec/`、`docs/` 的兩份範本 xlsx 與 `.gitignore` 提交為 `main` 的第一個 commit，再建立並切換到 branch `foundation-auth-groups`。驗證：`git log` 有該 commit，`git branch --show-current` 顯示 `foundation-auth-groups`。
+- [x] 1.4 經使用者確認後，把 `openspec/`、`docs/` 的兩份範本 xlsx 與 `.gitignore` 提交為 `main` 的第一個 commit，再建立並切換到 branch `foundation-auth-groups`。驗證：`git log` 有該 commit，`git branch --show-current` 顯示 `foundation-auth-groups`。
 
 ## 2. 設定載入與啟動檢查（app-foundation）
 
@@ -59,8 +59,8 @@
 
 - [x] 8.1 新增機敏資料掃描測試：以 `settings_test` 產生的預設密碼、老師密碼與金鑰，掃描登入失敗、改密碼失敗、403、404、500 等回應內容與紀錄輸出，皆不得出現。驗證：測試通過。
 - [x] 8.2 README 加入「本機 Demo：同時開啟老師與多組學生」（design D12）與人工驗證清單（對應五份 spec 的 scenario，含 360px／375px／1440px RWD、對照 SpecKit 畫面的外觀檢查，以及側邊選單的開關、點遮罩、Esc、「關閉選單」按鈕、Tab 循環、焦點回到按鈕、減少動態效果）。驗證：依清單可從全新資料庫完成「老師登入（落在搶答活動）→ 用選單進入學生管理 → 建立 2 位學生 → 設定組數 → 學生各自選組 → 老師調整組別 → 學生改密碼 → 老師重設密碼」。
-- [ ] 8.3 執行 `python manage.py test --settings=buzzer.settings_test` 並記錄結果；交由使用者依人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
-- [ ] 8.4 經使用者確認後推送 branch `foundation-auth-groups` 並在 GitHub 開 pull request，說明對應的 SpecKit 功能（001 與 006 的導覽部分）。驗證：GitHub 上可看到該 PR。
+- [x] 8.3 執行 `python manage.py test --settings=buzzer.settings_test` 並記錄結果；交由使用者依人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
+- [x] 8.4 經使用者確認後推送 branch `foundation-auth-groups` 並在 GitHub 開 pull request，說明對應的 SpecKit 功能（001 與 006 的導覽部分）。驗證：GitHub 上可看到該 PR。
 
 ## Workflow follow-up
 
