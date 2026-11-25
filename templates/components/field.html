@@ -1,0 +1,11 @@
+{# 表單欄位：label、輸入框與該欄位的錯誤。參數：id、name、label、value、type、error、autocomplete、inputmode #}
+<div class="field">
+  <label for="{{ id }}">{{ label }}</label>
+  <input class="input" id="{{ id }}" name="{{ name }}" type="{{ type|default:'text' }}"
+         {% if type != 'password' %}value="{{ value|default:'' }}"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+         aria-invalid="{% if error %}true{% else %}false{% endif %}"
+         {% if error %}aria-describedby="{{ id }}-error"{% endif %}>
+  {% include "components/error.html" with error=error id=id|add:"-error" %}
+</div>

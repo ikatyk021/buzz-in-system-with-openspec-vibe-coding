@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{# 學生首頁的三種狀態（group-management spec「學生首頁顯示組別狀態」） #}
+{% block title %}學生首頁｜課程搶答系統{% endblock %}
+{% block page_title %}學生首頁{% endblock %}
+{% block content %}
+  <section class="card student-home" aria-live="polite">
+    <p class="student-home__name">{{ user.display_name }}（{{ user.account }}）</p>
+    {% include "components/error.html" with error=error %}
+    {% if user.group_number is not None %}
+      <p class="student-home__group">你在第 {{ user.group_number }} 組</p>
+    {% elif group_count == 0 %}
+      <p class="student-home__state">老師尚未開放分組</p>
+    {% else %}
+      <div>
+        <p class="student-home__state">尚未分組</p>
+        <p class="text-sm">請選擇要加入的組別；選定後只能由老師調整。</p>
+      </div>
+      <div class="group-buttons">
+        {% for n in group_choices %}
+          <form method="post" action="{% url 'student_group_select' %}">
+            {% csrf_token %}
+            <input type="hidden" name="group" value="{{ n }}">
+            <button type="submit" class="btn btn--secondary">第 {{ n }} 組</button>
+          </form>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

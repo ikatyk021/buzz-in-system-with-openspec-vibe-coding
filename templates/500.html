@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}系統發生錯誤｜課程搶答系統{% endblock %}
+{% block body %}
+  <main class="center-screen">
+    <div class="error" role="alert">
+      <p class="error__message">系統發生非預期的錯誤，這次操作沒有完成</p>
+      <p class="error__hint">請回到首頁後再試一次；若持續發生，請通知老師。</p>
+    </div>
+    <a class="btn btn--primary" href="/">回到首頁</a>
+  </main>
+{% endblock %}
