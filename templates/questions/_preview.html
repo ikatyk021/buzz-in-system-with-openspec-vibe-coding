@@ -1,0 +1,24 @@
+{# 預覽匯入（question-import spec「預覽匯入」「確認匯入」） #}
+<section class="card card--accent" aria-labelledby="preview-title">
+  <h3 id="preview-title" class="card__title">預覽匯入</h3>
+  <div class="stack-sm">
+    <p class="break-all">{{ preview.draft.spreadsheet_title }}／{{ preview.draft.sheet_title }}</p>
+    <p class="text-strong">共 {{ preview.question_count }} 題、{{ preview.slot_count }} 個作答格</p>
+    {% if preview.replaces %}
+      <p class="notice">確認匯入後將取代目前的題目集（{{ preview.replaces.spreadsheet_title }}／{{ preview.replaces.sheet_title }}，{{ preview.replaces.question_count }} 題）</p>
+    {% endif %}
+    {% if preview.warnings %}
+      <ul class="text-sm bullet-list">
+        {% for w in preview.warnings %}<li>提醒：{{ w.message }}（{{ w.hint }}）</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% include "questions/_question_list.html" with items=preview.questions %}
+    <div class="question-row">
+      <form method="post" action="{% url 'question_draft_confirm' preview.draft.id %}" data-submit-once>
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">確認匯入</button>
+      </form>
+      <a class="btn btn--ghost" href="{% url 'teacher_questions' %}">返回修改</a>
+    </div>
+  </div>
+</section>

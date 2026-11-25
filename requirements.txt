@@ -2,8 +2,14 @@
 Django==5.2.19
 python-dotenv==1.2.4
 whitenoise==6.12.0
+# 加密保存 Google 授權權杖（AES-256-GCM，sheets-question-import design D4）
+cryptography==50.0.2
 
 # Django 的相依套件
 asgiref==3.13.0
 sqlparse==0.6.1
 tzdata==2026.6
+
+# cryptography 的相依套件
+cffi==2.1.1
+pycparser==3.12

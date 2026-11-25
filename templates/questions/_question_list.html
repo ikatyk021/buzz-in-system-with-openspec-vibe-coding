@@ -1,0 +1,18 @@
+{# 題目清單（預覽與目前題目集共用）：題號、類型、共同題幹、小題、題目文字與作答格位置。參數：items #}
+<ol class="question-list">
+  {% for q in items %}
+    <li class="subcard" aria-label="第 {{ q.label }} 題">
+      <p class="subcard__title">第 {{ q.label }} 題 <span class="text-sm">（{% if q.kind == "GROUP" %}題組{% else %}單題{% endif %}）</span></p>
+      {% if q.stem %}<p class="text-sm break-all">共同題幹（{{ q.stem.cell }}）：{{ q.stem.text }}</p>{% endif %}
+      <ul class="stack-sm">
+        {% for p in q.parts %}
+          <li class="text-sm">
+            {% if p.part_label %}<span class="part-label">{{ p.part_label }}</span>{% endif %}
+            <span class="break-all">{{ p.text }}</span>
+            <span class="question-cells">題目格 {{ p.question_cell }}・作答格 {{ p.answer_cell }}{% if p.answer_has_content %}（作答格已有內容）{% endif %}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </li>
+  {% endfor %}
+</ol>
