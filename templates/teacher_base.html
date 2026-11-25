@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+{# 老師畫面的頁框：頁首左上角三條線按鈕＋左側滑出的功能選單（teacher-navigation spec、design D13） #}
+
+{% block header_leading %}
+  <button type="button" class="icon-btn" data-side-menu-toggle
+          aria-label="開啟選單" aria-expanded="false" aria-controls="teacher-side-menu">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </button>
+{% endblock %}
+
+{% block after_body %}
+  <div class="side-menu" data-side-menu hidden>
+    <div class="side-menu__backdrop" data-side-menu-backdrop aria-hidden="true"></div>
+    <div class="side-menu__panel" id="teacher-side-menu" role="dialog" aria-modal="true" aria-label="老師功能選單">
+      {# 選單會蓋住頁首的三條線按鈕，因此在同一位置提供關閉按鈕 #}
+      <div class="side-menu__head">
+        <button type="button" class="icon-btn" data-side-menu-close aria-label="關閉選單">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <p class="side-menu__caption">功能選單</p>
+      </div>
+      <nav aria-label="老師功能">
+        <ul class="side-menu__list">
+          {% for item in teacher_nav %}
+            <li>
+              <a class="side-menu__link" href="{{ item.url }}"{% if item.key == nav_current %} aria-current="page"{% endif %}>{{ item.label }}</a>
+            </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+  </div>
+  <script src="{% static 'js/side-menu.js' %}" defer></script>
+{% endblock %}

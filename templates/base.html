@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}課程搶答系統{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+{% block body %}
+  <div class="page">
+    <header class="site-header">
+      <div class="site-header__inner">
+        <div class="site-header__brand">
+          {% block header_leading %}{% endblock %}
+          <a class="site-header__title" href="{% url 'home' %}">課程搶答系統</a>
+        </div>
+        {% if user.is_authenticated %}
+          <div class="site-header__user">
+            <span class="text-sm break-all">{{ user.display_name }}（{{ user.account }}）</span>
+            <a class="link" href="{% url 'password_change' %}">修改密碼</a>
+            <form method="post" action="{% url 'logout' %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--ghost">登出</button>
+            </form>
+          </div>
+        {% endif %}
+      </div>
+    </header>
+    <main class="site-main">
+      <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
+      {% include "components/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+{% endblock %}
+{% block after_body %}{% endblock %}
+<script src="{% static 'js/confirm.js' %}" defer></script>
+</body>
+</html>

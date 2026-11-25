@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}登入｜課程搶答系統{% endblock %}
+{% block body %}
+  <div class="auth-screen">
+    <div class="auth-card">
+      <h1>課程搶答系統</h1>
+      <p class="auth-card__lead">請以學號（老師請用老師帳號）與密碼登入</p>
+      {% include "components/messages.html" %}
+      <form class="auth-form" method="post" action="{% url 'login' %}" novalidate>
+        {% csrf_token %}
+        {% include "components/field.html" with id="login-account" name="account" label="學號／帳號" value=account error=field_errors.account autocomplete="username" %}
+        {% include "components/field.html" with id="login-password" name="password" label="密碼" type="password" error=field_errors.password autocomplete="current-password" %}
+        {% include "components/error.html" with error=error %}
+        <button type="submit" class="btn btn--primary btn--block">登入</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

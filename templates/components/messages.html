@@ -1,0 +1,11 @@
+{% if messages %}
+  <div class="messages stack-sm">
+    {% for message in messages %}
+      {% if message.level_tag == 'error' %}
+        <div class="error" role="alert"><p class="error__message">{{ message }}</p></div>
+      {% else %}
+        <p class="status" role="status">{{ message }}</p>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endif %}

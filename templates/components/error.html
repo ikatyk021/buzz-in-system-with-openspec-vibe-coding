@@ -1,0 +1,8 @@
+{# 一致的錯誤訊息：原因（message）＋修正方式（hint）。參數：error、id（選填）、extra（選填，附加清單） #}
+{% if error %}
+  <div class="error" role="alert"{% if id %} id="{{ id }}"{% endif %}>
+    <p class="error__message">{{ error.message }}</p>
+    {% if error.hint %}<p class="error__hint">{{ error.hint }}</p>{% endif %}
+    {% if extra %}{{ extra }}{% endif %}
+  </div>
+{% endif %}

@@ -1,0 +1,98 @@
+{% extends "teacher_base.html" %}
+{# 學生管理：由上而下為「學生帳號」（建立＋清單）與「組別管理」（teacher-navigation spec「學生管理畫面」） #}
+{% block title %}學生管理｜課程搶答系統{% endblock %}
+{% block page_title %}學生管理{% endblock %}
+{% block content %}
+<div class="stack">
+
+  <section class="card" aria-labelledby="student-create-title">
+    <h3 id="student-create-title" class="card__title">學生帳號</h3>
+    <form class="form-grid form-grid--student" method="post" action="{% url 'student_create' %}" novalidate>
+      {% csrf_token %}
+      {% include "components/field.html" with id="create-student-id" name="student_id" label="學號" value=create_values.student_id error=create_errors.student_id autocomplete="off" %}
+      {% include "components/field.html" with id="create-student-name" name="name" label="姓名" value=create_values.name error=create_errors.name autocomplete="off" %}
+      <button type="submit" class="btn btn--primary form-grid__submit">建立</button>
+    </form>
+    {% if create_error %}<div style="margin-top: var(--space-3)">{% include "components/error.html" with error=create_error %}</div>{% endif %}
+
+    <h4 class="section-heading">學生清單（{{ student_count }} 人）</h4>
+    {% if students %}
+      <ul class="student-list" aria-label="學生清單">
+        <li class="student-list__head" aria-hidden="true">
+          <span>學號</span><span>姓名</span><span>組別</span><span>密碼</span><span>操作</span>
+        </li>
+        {% for st in students %}
+          <li class="student-row">
+            <span class="mono break-all">{{ st.account }}</span>
+            <span class="student-row__name">{{ st.display_name }}</span>
+            <span>{{ st.group_label }}</span>
+            <span class="text-sm">{% if st.using_default_password %}預設密碼{% else %}已自訂{% endif %}</span>
+            <form method="post" action="{% url 'student_reset_password' st.account %}"
+                  data-confirm="確定要將 {{ st.account }} {{ st.display_name }} 的密碼重設為預設密碼嗎？該學生所有裝置都會被登出。">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--ghost btn--sm" aria-label="重設 {{ st.account }} 的密碼">重設密碼</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm">尚未建立任何學生帳號</p>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="group-manage-title">
+    <h3 id="group-manage-title" class="card__title">組別管理</h3>
+    <form class="form-grid form-grid--count" method="post" action="{% url 'group_count' %}" novalidate>
+      {% csrf_token %}
+      <div class="field">
+        <label for="group-count">組數（0–50）</label>
+        <input class="input" id="group-count" name="group_count" type="text" inputmode="numeric"
+               value="{{ count_value }}" aria-invalid="{% if count_error %}true{% else %}false{% endif %}"
+               {% if count_error %}aria-describedby="group-count-error"{% endif %}>
+        {% if count_error %}
+          <div class="error" role="alert" id="group-count-error">
+            <p class="error__message">{{ count_error.message }}</p>
+            <p class="error__hint">{{ count_error.hint }}</p>
+            {% if count_blocking %}
+              <ul class="error__list">
+                {% for g in count_blocking %}
+                  <li>第 {{ g.number }} 組：{% for m in g.members %}{{ m.account }} {{ m.display_name }}{% if not forloop.last %}、{% endif %}{% endfor %}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+      <button type="submit" class="btn btn--primary form-grid__submit">更新組數</button>
+    </form>
+    {% if assign_error %}<div style="margin-top: var(--space-3)">{% include "components/error.html" with error=assign_error %}</div>{% endif %}
+
+    <div class="group-grid">
+      {% if groups.group_count == 0 %}<p class="group-grid__wide">尚未設定組別</p>{% endif %}
+      {% for g in groups.groups %}
+        <div class="subcard">
+          <h4 class="subcard__title">第 {{ g.number }} 組（{{ g.member_count }} 人）</h4>
+          {% if g.members %}
+            <ul class="member-list">
+              {% for m in g.members %}{% include "accounts/_member_row.html" with member=m current=g.number %}{% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-sm">目前沒有成員</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <div class="subcard subcard--accent group-grid__wide">
+        <h4 class="subcard__title">未分組（{{ groups.unassigned|length }} 人）</h4>
+        {% if groups.unassigned %}
+          <ul class="member-list member-list--two">
+            {% for m in groups.unassigned %}{% include "accounts/_member_row.html" with member=m current=None %}{% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-sm">所有學生都已分組</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

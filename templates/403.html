@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}無法使用此功能｜課程搶答系統{% endblock %}
+{% block body %}
+  <main class="center-screen">
+    {% if error %}
+      {% include "components/error.html" with error=error %}
+    {% else %}
+      <div class="error" role="alert">
+        <p class="error__message">你沒有使用這個功能的權限</p>
+        <p class="error__hint">請回到首頁，或以正確的帳號登入</p>
+      </div>
+    {% endif %}
+    <a class="btn btn--primary" href="{% url 'home' %}">回到首頁</a>
+  </main>
+{% endblock %}

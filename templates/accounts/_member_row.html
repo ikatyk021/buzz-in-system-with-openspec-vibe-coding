@@ -1,0 +1,16 @@
+{# 組別總覽中的一位學生：可改到 1..N 任一組或改回未分配 #}
+<li class="member-row">
+  <span class="break-all"><span class="mono">{{ member.account }}</span> {{ member.display_name }}</span>
+  <form method="post" action="{% url 'group_assign' %}">
+    {% csrf_token %}
+    <input type="hidden" name="account" value="{{ member.account }}">
+    <label for="assign-{{ member.account }}" class="sr-only">{{ member.account }} {{ member.display_name }} 的組別</label>
+    <select class="select" id="assign-{{ member.account }}" name="group">
+      <option value=""{% if current is None %} selected{% endif %}>未分配</option>
+      {% for n in group_choices %}
+        <option value="{{ n }}"{% if n == current %} selected{% endif %}>第 {{ n }} 組</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn--ghost btn--sm">變更</button>
+  </form>
+</li>
