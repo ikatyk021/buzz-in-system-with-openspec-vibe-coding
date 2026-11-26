@@ -50,8 +50,9 @@
 - [x] 7.3 README：「目前完成」加入本 change；新增「人工驗證清單（sheets-writeback-csv-export）」：寫回（空白、覆蓋、略過、相同內容、插入列、刪除列後勾選後備位置、後備位置是其他題的格子、預覽後修改、題組、公式開頭答案、只有檢視權限、受保護範圍、中斷 Google 連結）、CSV（Excel 與 Google 試算表開啟、中文、逗號與換行、`=1+1`、`-5 度`、檔名、沒有學生姓名或學號）、權限、375px／1440px 版面；並註明作答格不要放公式、預覽在伺服器重新啟動後需要重新開啟（design Risks）。驗證：依 README 清單可從全新資料庫完成整個流程。
 - [x] 7.4 執行 `python manage.py test` 與 `openspec validate sheets-writeback-csv-export --strict`，記錄結果；交由使用者依 README 人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
   - 自動驗證結果（2026-11-26）：`python manage.py test` 492 個測試全數通過（原有 394 個＋本 change 98 個）；`makemigrations --check` 無差異；`openspec validate sheets-writeback-csv-export --strict` 通過。使用者依 README「人工驗證清單（sheets-writeback-csv-export）」操作後回報驗證完成（2026-11-26）。
-- [ ] 7.5 經使用者確認後在本 branch commit；`activity-extras` 若已先合併，先合併 `main`、解決衝突並重跑 7.4；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 005 F10＋F11、與 SpecKit 的兩個差異，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
+- [x] 7.5 經使用者確認後在本 branch commit；`activity-extras` 若已先合併，先合併 `main`、解決衝突並重跑 7.4；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 005 F10＋F11、與 SpecKit 的兩個差異，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
   - 進度（2026-11-26）：已 commit（`3eefec3`）並推送到 `sheets-writeback-csv-export`。`activity-extras` 先合併（PR #6，`93cae0e`），已把 `main` 合併進本 branch：`README.md`、`accounts/tests/test_students.py`、`buzzer/settings.py` 的衝突皆為兩邊各自新增，保留兩邊內容；`results` 的 migration 只依賴 `activities` 0001，不受 0002 影響。測試改用 `services.reopen_question` 重新開放，並新增「重新作答時伺服器重新啟動 → 讀回原結果」的測試。合併後 552 個測試全數通過，兩個 change 的 strict 驗證皆通過。
+  - 結果：合併後的 branch 推送為 `f0909ac`，使用者在 GitHub 建立並合併 PR #7（`9ca42a4`）。
 
 ## Workflow follow-up
 
