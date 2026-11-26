@@ -33,6 +33,9 @@ GOOGLE_CONFIGURED = _config.google_configured
 GOOGLE_ALLOW_NETWORK = True
 
 INSTALLED_APPS = [
+    # activities 排在 staticfiles 之前：Django 以排在前面的 app 的同名指令為準，
+    # activities 的 runserver 會在伺服器開始服務前執行重新啟動恢復（activity-extras design D4）
+    "activities",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -43,7 +46,6 @@ INSTALLED_APPS = [
     "teams",
     "google_sheets",
     "questions",
-    "activities",
 ]
 
 MIDDLEWARE = [

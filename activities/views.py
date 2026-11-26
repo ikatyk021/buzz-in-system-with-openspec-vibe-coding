@@ -17,10 +17,10 @@ from django.views.decorators.http import require_GET, require_POST
 from core.errors import UserErrorException
 from core.permissions import STUDENT, TEACHER, poll_endpoint, student_required, teacher_required
 
-from . import clock, services
+from . import clock, presence, services
 from .countdown import STUDENT_EXPIRED_TEXT, TEACHER_EXPIRED_TEXT, countdown_state, to_ms
 from .models import ActivityQuestion
-from .views_model import result_board, student_view, teacher_view, version_of
+from .views_model import reopen_form, result_board, student_view, teacher_view, version_of
 
 MAX_ANSWER_FIELDS = 50
 
@@ -102,6 +102,18 @@ def teacher_open(request):
 
 @require_POST
 @poll_endpoint(TEACHER, poll=False)
+def teacher_reopen(request):
+    """重新開放已結束的題目（activity-control「重新開放已結束的題目」；activity-extras design D2）。"""
+    return _teacher_operation(
+        request,
+        lambda: services.reopen_question(
+            request.user, request.POST.get("question"), request.POST.get("seconds"), request.POST.get("confirm") == "1"
+        ),
+    )
+
+
+@require_POST
+@poll_endpoint(TEACHER, poll=False)
 def teacher_close(request):
     return _teacher_operation(request, lambda: services.close_question(request.user, request.POST.get("question")))
 
@@ -129,7 +141,12 @@ def teacher_question_result(request, question_id):
         return JsonResponse(
             {"error": {"message": "這一題還沒有結果", "hint": "題目結束後才能查看結果"}}, status=404
         )
-    html = render_to_string("activities/_result_board.html", {"board": board, "in_dialog": True}, request=request)
+    # 等待開放或已結束時，結果下方附上重新開放表單（activity-extras design D2）；對話框不顯示在線人數（D7）
+    html = render_to_string(
+        "activities/_result_dialog.html",
+        {"board": board, "in_dialog": True, "reopen": reopen_form(question)},
+        request=request,
+    )
     return JsonResponse({"html": html, "title": board["title"]})
 
 
@@ -139,6 +156,7 @@ def teacher_question_result(request, question_id):
 @student_required
 def student_buzzer(request):
     """學生搶答頁（student-buzzer spec）。"""
+    presence.touch(request.user)  # 各組在線人數（activity-extras design D6）
     services.close_if_due()
     view = student_view(request.user)
     context = _context(view, STUDENT_EXPIRED_TEXT, server_now=to_ms(clock.now()))
@@ -148,6 +166,7 @@ def student_buzzer(request):
 @require_GET
 @poll_endpoint(STUDENT)
 def student_state(request):
+    presence.touch(request.user)
     services.close_if_due()
     view = student_view(request.user)
     return _state_response(request, view, "activities/_student_region.html", STUDENT_EXPIRED_TEXT)

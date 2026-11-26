@@ -292,6 +292,8 @@ class NoBulkFeaturesTests(TestCase):
                 "student_buzzer",
                 "student_buzzer_state",
                 "student_buzzer_submit",
+                # activity-extras：重新開放已結束的題目
+                "activity_reopen",
             },
         )
 

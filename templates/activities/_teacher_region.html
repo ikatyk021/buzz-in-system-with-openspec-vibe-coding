@@ -17,6 +17,7 @@
   </div>
   <div class="activity-layout">
     <div class="activity-main stack">
+      {% if view.notice %}<p class="status" role="status">{{ view.notice }}</p>{% endif %}
       <div data-op-error></div>
       {% if view.state == "ANSWERING" %}{% include "activities/_monitor.html" with board=view.monitor %}{% endif %}
       {% if view.state == "CLOSED" %}{% include "activities/_result_board.html" with board=view.result %}{% endif %}

@@ -7,7 +7,7 @@
   {% if start.groups %}
     <p>參與組別：{{ start.groups|length }} 組</p>
     <ul class="group-chips">
-      {% for group in start.groups %}<li class="group-chip">{{ group.name }}：{{ group.count }} 人</li>{% endfor %}
+      {% for group in start.groups %}<li class="group-chip">{{ group.name }}：{{ group.count }} 人（在線 {{ group.online }}）</li>{% endfor %}
     </ul>
   {% endif %}
   {% for problem in start.problems %}

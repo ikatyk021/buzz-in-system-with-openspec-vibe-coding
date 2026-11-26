@@ -299,6 +299,7 @@ class TeacherEndpointTests(ActivityTestCase):
         urls = [
             ("post", reverse("activity_start"), {}),
             ("post", reverse("activity_open"), {"question": self.q(2).pk, "seconds": "60"}),
+            ("post", reverse("activity_reopen"), {"question": self.q(1).pk, "seconds": "60", "confirm": "1"}),
             ("post", reverse("activity_close"), {"question": self.q(1).pk}),
             ("post", reverse("activity_back_to_waiting"), {}),
             ("post", reverse("activity_end"), {}),
@@ -329,7 +330,14 @@ class TeacherEndpointTests(ActivityTestCase):
         self.assertEqual(services.open_activity().phase, "WAITING")
 
     def test_get_not_allowed_for_operations(self):
-        for name in ("activity_start", "activity_open", "activity_close", "activity_back_to_waiting", "activity_end"):
+        for name in (
+            "activity_start",
+            "activity_open",
+            "activity_reopen",
+            "activity_close",
+            "activity_back_to_waiting",
+            "activity_end",
+        ):
             self.assertEqual(self.client.get(reverse(name)).status_code, 405)
 
     def test_result_endpoint(self):
