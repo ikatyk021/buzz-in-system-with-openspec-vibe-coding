@@ -48,7 +48,8 @@
 - [x] 7.3 執行 `python manage.py test` 與 `openspec validate activity-extras --strict`，記錄結果；交由使用者依 README 人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
   - 自動驗證結果（2026-11-26）：`python manage.py test` 453 個測試全數通過；`makemigrations --check` 無未產生的變更；`openspec validate activity-extras --strict` 通過。待使用者依 README「人工驗證清單（activity-extras）」操作並回報。
   - 人工驗證結果（2026-11-26）：使用者依 README 清單操作後回報驗證通過。
-- [ ] 7.4 經使用者確認後在本 branch commit；若 change 4 已先合併，先合併 `main`、處理衝突與 migration 相依並重跑全部測試（design D9）；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 004 P2／P3、002 FR-020a，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
+- [x] 7.4 經使用者確認後在本 branch commit；若 change 4 已先合併，先合併 `main`、處理衝突與 migration 相依並重跑全部測試（design D9）；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 004 P2／P3、002 FR-020a，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
+  - 結果（2026-11-26）：commit `9cef200` 推送到 `activity-extras`，使用者建立 PR #6 並合併（merge commit `93cae0e`）；當時 change 4 尚未合併，不需要先合併 `main`。之後 change 4 把含本 change 的 `main` 合併進它的 branch 再以 PR #7 合併（`9ca42a4`），封存在 `9ca42a4` 上進行。
 
 ## Workflow follow-up
 
