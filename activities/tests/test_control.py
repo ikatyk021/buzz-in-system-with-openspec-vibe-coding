@@ -170,13 +170,13 @@ class OpenQuestionTests(ActivityTestCase):
         self.assertEqual(services.open_activity().current_question.position, 1)
 
     def test_open_closed_question(self):
-        """「開放已結束的題目」：拒絕，結果不變。"""
+        """「開放已結束的題目」：一般開放被拒並提示改用重新開放，結果不變（activity-extras 修改訊息）。"""
         self.open(1)
         self.close(1)
         rounds_before = list(QuestionRound.objects.values_list("id", "closed_at", "closed_reason"))
         with self.assertRaises(UserErrorException) as ctx:
             self.open(1)
-        self.assertEqual((ctx.exception.error.message, ctx.exception.error.hint), ("此題已結束，不能再次開放", "請選擇其他題目"))
+        self.assertEqual((ctx.exception.error.message, ctx.exception.error.hint), ("第 1 題已結束", "如需重答請使用「重新開放」"))
         self.assertEqual(list(QuestionRound.objects.values_list("id", "closed_at", "closed_reason")), rounds_before)
 
     def test_double_open_is_idempotent(self):

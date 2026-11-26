@@ -15,7 +15,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from accounts.models import User
-from activities import services
+from activities import presence, services
 from activities.models import Activity, ActivityQuestion
 from core.testing import create_student, create_teacher, set_group_count
 from questions.models import AnswerSlot, QuestionSet, QuestionSetQuestion
@@ -113,6 +113,9 @@ class ActivityTestCase(TestCase):
         patcher = mock.patch("activities.clock.now", self.clock)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # 在線紀錄在記憶體中，測試之間不能互相影響（activity-extras design D10）
+        presence.reset()
+        self.addCleanup(presence.reset)
         self.teacher = create_teacher()
         self.question_set = make_question_set(self.teacher, self.questions)
         self.members = make_groups(*self.group_sizes)

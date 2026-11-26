@@ -123,8 +123,11 @@ class ActivitySecretLeakTests(TestCase):
         return [settings.SECRET_KEY, settings.STUDENT_DEFAULT_PASSWORD, settings.TEACHER_INITIAL_PASSWORD]
 
     def test_activity_endpoints_never_contain_passwords_or_keys(self):
+        from activities import presence, recovery
         from activities.models import ActivityEvent
         from activities.services import open_activity
+
+        self.addCleanup(presence.reset)  # 學生搶答頁會記錄在線（記憶體），不影響其他測試
 
         teacher = Client(raise_request_exception=False)
         login_teacher(teacher)
@@ -154,9 +157,26 @@ class ActivitySecretLeakTests(TestCase):
             teacher.get(reverse("activity_question_result", args=[question.pk])),
             student.get(reverse("student_buzzer_state")),
             anonymous.get(reverse("student_buzzer_state")),  # 401
+        ]
+        # activity-extras：重新開放（含錯誤回應）、重新啟動取消作答後含提示的老師畫面
+        reopen = reverse("activity_reopen")
+        responses += [
+            teacher.post(reopen, {"question": question.pk, "seconds": "60"}),  # 409：未確認
+            teacher.post(reopen, {"question": question.pk, "seconds": "601", "confirm": "1"}),  # 400
+            student.post(reopen, {"question": question.pk, "seconds": "60", "confirm": "1"}),  # 403
+            anonymous.post(reopen, {"question": question.pk, "confirm": "1"}),  # 401
+            teacher.post(reopen, {"question": question.pk, "seconds": "60", "confirm": "1"}),
+            student.post(reverse("student_buzzer_submit"), {"question": question.pk, "answer_0": secret_answer}),
+        ]
+        recovery.recover_after_restart()
+        responses += [
+            teacher.get(reverse("activity_teacher_state")),
+            teacher.get(reverse("teacher_activity")),
+            student.get(reverse("student_buzzer_state")),
             teacher.post(reverse("activity_end")),
             teacher.get(reverse("teacher_activity")),
         ]
+        self.assertIn("伺服器重新啟動", responses[-4].content.decode())
         statuses = {r.status_code for r in responses}
         self.assertTrue({200, 400, 401, 403, 404, 409} <= statuses, statuses)
         for response in responses:

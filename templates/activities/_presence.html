@@ -1,0 +1,2 @@
+{# 組別的在線人數（activity-monitor「各組在線人數」）。參數：presence（online、members） #}
+<span class="presence text-sm{% if not presence.online %} presence--offline{% endif %}">{% if presence.online %}在線 {{ presence.online }}／{{ presence.members }}{% else %}離線{% endif %}</span>
