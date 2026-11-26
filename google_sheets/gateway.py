@@ -9,16 +9,40 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from .grid import GridSnapshot, quote_sheet, to_cell_ref
+from .grid import GridArea, GridSnapshot, ProtectedArea, quote_sheet, to_cell_ref
 from .http import google_request
 
 BASE = "https://sheets.googleapis.com/v4/spreadsheets"
 METADATA_KEYS = ("qimport.set", "qimport.row", "qimport.col")
 
 GRID_FIELDS = (
-    "sheets(merges,data(rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser),"
+    "sheets(merges,protectedRanges(range,unprotectedRanges,warningOnly,requestingUserCanEdit),"
+    "data(rowMetadata(hiddenByUser,hiddenByFilter),columnMetadata(hiddenByUser),"
     "rowData(values(formattedValue,effectiveValue(errorValue)))))"
 )
+
+
+def _area(grid_range: dict | None) -> GridArea:
+    """Google GridRange（0 起算、結尾不含、缺少表示到邊界）→ GridArea（1 起算、含頭尾）。"""
+    r = grid_range or {}
+    return GridArea(
+        start_row=r.get("startRowIndex", 0) + 1,
+        start_col=r.get("startColumnIndex", 0) + 1,
+        end_row=r.get("endRowIndex"),
+        end_col=r.get("endColumnIndex"),
+    )
+
+
+def protected_areas(ranges: list[dict] | None) -> list[ProtectedArea]:
+    """只保留目前使用者不能編輯、且不是「只顯示警告」的保護（sheets-writeback-csv-export D6）。"""
+    out = []
+    for p in ranges or []:
+        if p.get("warningOnly") or p.get("requestingUserCanEdit") is True:
+            continue
+        out.append(
+            ProtectedArea(_area(p.get("range")), tuple(_area(u) for u in p.get("unprotectedRanges") or []))
+        )
+    return out
 
 
 @dataclass(frozen=True)
@@ -158,7 +182,15 @@ class SheetsGateway:
         hidden_columns = [
             i + 1 for i, meta in enumerate(data.get("columnMetadata") or []) if meta.get("hiddenByUser")
         ]
-        return GridSnapshot(row_count, column_count, cells, merges, hidden_rows, hidden_columns)
+        return GridSnapshot(
+            row_count,
+            column_count,
+            cells,
+            merges,
+            hidden_rows,
+            hidden_columns,
+            protected_areas(sheet.get("protectedRanges")),
+        )
 
     def search_metadata(self, token: str, spreadsheet_id: str, sheet_id: int) -> list[MetadataEntry]:
         body = google_request(

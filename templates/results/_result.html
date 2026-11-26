@@ -1,0 +1,8 @@
+{# 寫回結果（answer-writeback「寫回結果」）。參數：outcome（writeback.Outcome） #}
+<div class="writeback stack-sm" data-writeback-result>
+  <p class="writeback__summary" role="status">{{ outcome.text }}</p>
+  <div class="writeback__actions">
+    <a class="btn btn--primary" href="{{ outcome.url }}" target="_blank" rel="noopener noreferrer">開啟試算表</a>
+    <button type="button" class="btn btn--ghost" data-writeback-close>關閉</button>
+  </div>
+</div>

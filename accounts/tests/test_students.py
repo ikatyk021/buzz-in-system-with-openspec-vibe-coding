@@ -292,6 +292,10 @@ class NoBulkFeaturesTests(TestCase):
                 "student_buzzer",
                 "student_buzzer_state",
                 "student_buzzer_submit",
+                # sheets-writeback-csv-export：寫回預覽、確認寫回、匯出結果 CSV
+                "writeback_preview",
+                "writeback_confirm",
+                "export_csv",
             },
         )
 

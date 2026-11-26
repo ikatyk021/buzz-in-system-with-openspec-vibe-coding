@@ -16,6 +16,7 @@ from django.utils import timezone
 from core.testing import create_student, create_teacher, login, login_student, login_teacher
 from google_sheets.models import GoogleConnection, OAuthState
 from questions.tests.helpers import QuestionTestCase, single_sample_doc
+from results.tests.helpers import WritebackTestCase
 
 TYPED_PASSWORD = "Typed-Wrong-Pass-123"
 
@@ -237,3 +238,72 @@ class GoogleSecretLeakTests(QuestionTestCase):
         self.assertTrue(GoogleConnection.objects.exists())
         for secret in self.google.issued_secrets:
             self.assertNotIn(secret, stored)
+
+
+class WritebackSecretLeakTests(WritebackTestCase):
+    """寫回與匯出（sheets-writeback-csv-export task 7.1）：回應、紀錄與寫回／匯出紀錄表都不含機敏值，
+    寫回／匯出紀錄表與紀錄輸出也不含答案文字。"""
+
+    def setUp(self):
+        super().setUp()
+        self.collector = _Collector()
+        self.collector.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+        logging.getLogger().addHandler(self.collector)
+        self.addCleanup(logging.getLogger().removeHandler, self.collector)
+
+    def secrets(self):
+        key = settings.GOOGLE_TOKEN_ENCRYPTION_KEY
+        return [
+            settings.SECRET_KEY,
+            settings.STUDENT_DEFAULT_PASSWORD,
+            settings.TEACHER_INITIAL_PASSWORD,
+            settings.GOOGLE_CLIENT_SECRET,
+            os.environ["GOOGLE_TOKEN_ENCRYPTION_KEY"],
+            base64.urlsafe_b64encode(key).decode(),
+            *self.google.issued_secrets,
+        ]
+
+    def test_writeback_and_export_never_leak_secrets(self):
+        import re
+
+        from google_sheets.testing import area_of
+        from results.models import ExportEvent
+
+        answer = "寫回用的祕密答案"
+        self.start()
+        self.finish(1, 1, answers={1: [answer]})
+        self.finish(2, 2)
+        teacher = self.teacher_client()
+        preview_url, confirm_url = reverse("writeback_preview"), reverse("writeback_confirm")
+
+        def preview_id(response):
+            return re.search(r'data-preview="([^"]+)"', json.loads(response.content)["html"]).group(1)
+
+        responses = [teacher.get(reverse("teacher_activity")), teacher.post(preview_url)]
+        responses.append(teacher.post(confirm_url, {"preview": preview_id(responses[-1])}))
+        responses.append(teacher.get(reverse("export_csv")))
+        # 受保護範圍、Google 錯誤與授權失效
+        self.google.protect(self.book.spreadsheet_id, 0, area_of("G:G"))
+        self.sheet.set("G5", "")
+        responses.append(teacher.post(preview_url))
+        responses.append(teacher.post(confirm_url, {"preview": preview_id(responses[-1])}))
+        self.google.fail("get_spreadsheet", 500, "INTERNAL")
+        responses.append(teacher.post(preview_url))
+        self.google.revoke_everything()
+        GoogleConnection.objects.update(access_token_expires_at=timezone.now())
+        responses.append(teacher.post(preview_url))
+        responses.append(self.student_client(1).post(preview_url))
+
+        self.assertEqual({r.status_code for r in responses}, {200, 403, 409, 503})
+        for response in responses:
+            text = response.content.decode("utf-8", errors="replace")
+            for secret in self.secrets():
+                self.assertNotIn(secret, text, f"{response.status_code} 回應含有機敏值")
+        events = json.dumps(list(ExportEvent.objects.values()), default=str, ensure_ascii=False)
+        self.assertEqual(ExportEvent.objects.count(), 3)  # 寫回成功、寫回失敗（受保護範圍）、匯出
+        log_text = "\n".join(self.collector.lines)
+        self.assertIn("寫回完成", log_text)
+        for text in (events, log_text):
+            self.assertNotIn(answer, text)
+            for secret in self.secrets():
+                self.assertNotIn(secret, text)
