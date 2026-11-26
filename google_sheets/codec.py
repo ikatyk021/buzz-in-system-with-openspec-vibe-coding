@@ -290,6 +290,19 @@ def locate(entries: list[MetadataEntry], slots: list[tuple[str, int]]) -> list[S
     return out
 
 
+def annotated_cells(entries: list[MetadataEntry]) -> dict[str, list[tuple[str, int, str]]]:
+    """本系統每個標註目前所在的格子：{A1: [(題目 key, 小題序, 角色 Q|A|S)]}（給寫回判斷後備位置）。"""
+    cells: dict[str, list[tuple[str, int, str]]] = defaultdict(list)
+    for slot_id, cell in _placements(entries):
+        cells[cell].append(slot_id)
+    return dict(cells)
+
+
+def set_labels(entries: list[MetadataEntry]) -> dict[str, str]:
+    """分頁標註（qimport.set）中每個題目 key 的題號。"""
+    return {item["q"]: item["n"] for item in _set_questions(entries)}
+
+
 # ---------------------------------------------------------------- 修改偵測
 
 

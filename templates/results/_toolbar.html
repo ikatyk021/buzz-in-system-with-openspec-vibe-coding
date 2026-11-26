@@ -1,0 +1,9 @@
+{# 寫回與匯出入口（answer-writeback、result-export「入口」；design D11）。參數：enabled（有最近一場活動） #}
+<div class="result-tools" role="group" aria-label="寫回與匯出" data-result-tools>
+  <div class="result-tools__buttons">
+    <button type="button" class="btn btn--primary" data-writeback-open{% if not enabled %} disabled{% endif %}>寫回 Google 試算表</button>
+    <button type="button" class="btn btn--primary" data-export-csv data-url="{% url 'export_csv' %}"{% if not enabled %} disabled{% endif %}>匯出結果 CSV</button>
+  </div>
+  {% if not enabled %}<p class="status">尚無搶答活動結果可寫回或匯出</p>{% endif %}
+  <div data-export-error></div>
+</div>

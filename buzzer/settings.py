@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "teams",
     "google_sheets",
     "questions",
+    "results",
 ]
 
 MIDDLEWARE = [
@@ -142,6 +143,8 @@ LOGGING = {
             "filters": ["redact_oauth"],
         },
         "google_sheets": {"handlers": ["console"], "level": "WARNING"},
+        # 寫回與匯出：只記錄代碼與計數（sheets-writeback-csv-export design D9）
+        "results": {"handlers": ["console"], "level": "INFO"},
     },
 }
 

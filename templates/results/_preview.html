@@ -1,0 +1,55 @@
+{% comment %}寫回預覽（answer-writeback「寫回預覽」等；design D11）。參數：preview（writeback.Preview）。
+所有答案、組名與試算表內容都經自動跳脫，以 white-space: pre-wrap 保留換行。{% endcomment %}
+<div class="writeback stack-sm" data-writeback-preview data-preview="{{ preview.preview_id }}"{% if preview.has_overwrite %} data-needs-mode{% endif %}>
+  <p class="writeback__target">目標：<a class="link" href="{{ preview.source_url }}" target="_blank" rel="noopener noreferrer">{{ preview.target_text }}</a></p>
+  <p class="writeback__summary" data-writeback-summary>{{ preview.summary_text }}</p>
+  <div data-writeback-error></div>
+  {% if preview.items %}
+    <ul class="writeback__items" aria-label="寫回項目">
+      {% for item in preview.items %}
+        <li class="writeback-item{% if item.status == 'OVERWRITE' %} writeback-item--overwrite{% endif %}" data-status="{{ item.status }}" data-key="{{ item.key }}">
+          <div class="writeback-item__head">
+            <span class="text-strong">{{ item.title }}</span>
+            <span class="writeback-item__badge">{{ item.status_text }}</span>
+          </div>
+          {% if item.status == "ANNOTATION_DUPLICATED" %}
+            <p>作答格標註重複，無法判斷位置，將略過；請重新匯入學習單修正標註</p>
+          {% elif item.status == "ANNOTATION_MISSING" %}
+            <p>找不到作答格標註（匯入時位置：{{ item.fallback_cell|default:"無紀錄" }}{% if item.fallback_cell and item.hidden %}（此格目前被隱藏）{% endif %}，目前內容：<span class="writeback-text">{{ item.current_text }}</span>）</p>
+            {% if item.fallback_blocked %}
+              <p class="status">{{ item.fallback_blocked }}</p>
+            {% elif item.tickable %}
+              <label class="writeback-check"><input type="checkbox" name="fallback" value="{{ item.key }}"{% if item.fallback_overwrites %} data-overwrite{% endif %}> 寫入匯入時的位置</label>
+            {% endif %}
+          {% else %}
+            <p>作答格 {{ item.cell }}{% if item.hidden %}（此格目前被隱藏）{% endif %}</p>
+          {% endif %}
+          <p>搶答成功：{{ item.winner_name }}</p>
+          <p><span class="writeback-item__label">將寫入：</span><span class="writeback-text">{{ item.answer }}</span></p>
+          {% if item.cell %}
+            <p><span class="writeback-item__label">目前內容：</span><span class="writeback-text">{{ item.current_text }}</span></p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if preview.skipped %}
+    <section aria-labelledby="writeback-skipped-title">
+      <h4 class="writeback__subtitle" id="writeback-skipped-title">不寫入的題目</h4>
+      <ul class="bullet-list">
+        {% for q in preview.skipped %}<li>{{ q.title }}：{{ q.text }}</li>{% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+  {% if preview.may_need_mode %}
+    <fieldset class="writeback__mode" data-writeback-mode{% if not preview.has_overwrite %} hidden{% endif %}>
+      <legend>有作答格已有內容，請選擇：</legend>
+      <label class="writeback-check"><input type="radio" name="mode" value="OVERWRITE_ALL"> 全部覆蓋</label>
+      <label class="writeback-check"><input type="radio" name="mode" value="SKIP_NON_EMPTY"> 略過已有內容的格子，只寫入空白格</label>
+    </fieldset>
+  {% endif %}
+  <div class="writeback__actions">
+    <button type="button" class="btn btn--ghost" data-writeback-close>取消</button>
+    <button type="button" class="btn btn--secondary" data-writeback-confirm>確認寫回</button>
+  </div>
+</div>

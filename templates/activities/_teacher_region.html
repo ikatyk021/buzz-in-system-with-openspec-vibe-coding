@@ -1,11 +1,13 @@
 {# 老師搶答活動頁的輪詢區塊。參數：view（teacher_view）、countdown。不含 CSRF 權杖（fetch 以標頭帶入，design D9） #}
 {% if view.state == "IDLE" %}
+  {% include "results/_toolbar.html" with enabled=view.summary %}
   <div class="stack">
     <div data-op-error></div>
     {% if view.summary %}{% include "activities/_summary.html" with summary=view.summary %}{% endif %}
     {% include "activities/_start_panel.html" with start=view.start %}
   </div>
 {% else %}
+  {% include "results/_toolbar.html" with enabled=True %}
   <div class="activity-status" role="group" aria-label="活動狀態">
     <span class="phase-badge phase-badge--{{ view.state|lower }}">{{ view.phase_label }}</span>
     <span class="activity-status__progress">已完成 {{ view.done }}／{{ view.total }} 題</span>

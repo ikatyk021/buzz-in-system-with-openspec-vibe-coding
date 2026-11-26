@@ -7,6 +7,8 @@
 - Developer metadata：依 Google 的規則在插入／刪除列欄時移動或刪除；其他 Google Cloud 專案的
   metadata（visibility PROJECT）本系統搜尋不到、也刪不到。
 - 錯誤注入：`fail(方法名稱, status, reason)`。
+- 受保護範圍（寫回用）：`protect(...)`；`get_grid` 回傳目前使用者不能編輯的範圍，`update_values` 寫到這些格子時
+  以 403 拒絕且不寫入任何格子。每次 `update_values` 的內容記錄在 `writes`。
 """
 
 from __future__ import annotations
@@ -20,8 +22,8 @@ from dataclasses import dataclass, field
 from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from .gateway import METADATA_KEYS, MetadataEntry, SheetTab, SpreadsheetInfo
-from .grid import GridSnapshot, parse_cell_ref, to_cell_ref
+from .gateway import METADATA_KEYS, MetadataEntry, SheetTab, SpreadsheetInfo, protected_areas
+from .grid import GridArea, GridSnapshot, letters_to_col, parse_cell_ref, to_cell_ref
 from .http import GoogleHttpError
 from .oauth import AUTH_URL, SPREADSHEETS_SCOPE, TokenSet
 
@@ -36,6 +38,7 @@ class FakeSheet:
     merges: list[list[int]] = field(default_factory=list)  # [列1, 欄1, 列2, 欄2]，1 起算、含頭尾
     hidden_rows: set[int] = field(default_factory=set)
     hidden_columns: set[int] = field(default_factory=set)
+    protected_ranges: list[dict] = field(default_factory=list)  # Google ProtectedRange 的形狀
 
     def set(self, ref: str, text: str, error: bool = False):
         row, col = parse_cell_ref(ref)
@@ -94,6 +97,7 @@ class FakeGoogle:
         self.refresh_tokens: set[str] = set()
         self.revoked: list[str] = []
         self.issued_secrets: list[str] = []  # 所有發出的權杖與授權碼（機敏掃描用）
+        self.writes: list[list[tuple[str, str]]] = []  # 每次成功的 update_values 內容
 
     # ------------------------------------------------------------ 測試輔助
     def add(self, spreadsheet: FakeSpreadsheet) -> FakeSpreadsheet:
@@ -126,6 +130,27 @@ class FakeGoogle:
         """模擬老師在 Google「第三方存取」中移除本系統：延續時回 invalid_grant。"""
         self.access_tokens.clear()
         self.refresh_tokens.clear()
+
+    def protect(
+        self,
+        spreadsheet_id: str,
+        sheet_id: int,
+        area: GridArea,
+        *,
+        exceptions: tuple[GridArea, ...] = (),
+        warning_only: bool = False,
+        can_edit: bool = False,
+    ):
+        """加上受保護範圍（以 Google ProtectedRange 的形狀保存，讀取時與真實 gateway 共用轉換）。"""
+        sheet = self.spreadsheets[spreadsheet_id].sheet(sheet_id=sheet_id)
+        sheet.protected_ranges.append(
+            {
+                "range": _grid_range(area),
+                "unprotectedRanges": [_grid_range(e) for e in exceptions],
+                "warningOnly": warning_only,
+                "requestingUserCanEdit": can_edit,
+            }
+        )
 
     def our_metadata(self, spreadsheet_id: str) -> list[FakeMetadata]:
         return [m for m in self.spreadsheets[spreadsheet_id].metadata if m.project == OUR_PROJECT]
@@ -312,6 +337,8 @@ class FakeGoogle:
             merges,
             sorted(r for r in sheet.hidden_rows if r <= row_count),
             sorted(c for c in sheet.hidden_columns if c <= column_count),
+            # 與 Google 相同：回傳整個分頁的受保護範圍（不受讀取範圍限制）
+            protected_areas(sheet.protected_ranges),
         )
 
     def search_metadata(self, token: str, spreadsheet_id: str, sheet_id: int) -> list[MetadataEntry]:
@@ -339,8 +366,34 @@ class FakeGoogle:
     def update_values(self, token, spreadsheet_id, sheet_title, updates: list[tuple[str, str]]) -> None:
         self._call("update_values")
         sheet = self._sheet_by_title(self._book(token, spreadsheet_id, write=True), sheet_title)
+        locked = protected_areas(sheet.protected_ranges)
+        if any(p.covers(*parse_cell_ref(cell)) for cell, _v in updates for p in locked):
+            raise GoogleHttpError(403, "PERMISSION_DENIED")  # 整批拒絕，不寫入任何格子
         for cell, value in updates:
             sheet.set(cell, value)
+        self.writes.append(list(updates))
+
+
+def area_of(a1: str) -> GridArea:
+    """測試用："G5"、"G5:H6"、整欄 "G:G"、整列 "5:5" 轉成 GridArea。"""
+    start, _, end = a1.partition(":")
+    end = end or start
+    if start.isalpha():
+        return GridArea(1, letters_to_col(start), None, letters_to_col(end))
+    if start.isdigit():
+        return GridArea(int(start), 1, int(end), None)
+    (r1, c1), (r2, c2) = parse_cell_ref(start), parse_cell_ref(end)
+    return GridArea(r1, c1, r2, c2)
+
+
+def _grid_range(area: GridArea) -> dict:
+    """GridArea（1 起算、含頭尾）→ Google GridRange（0 起算、結尾不含，到邊界時省略）。"""
+    out = {"startRowIndex": area.start_row - 1, "startColumnIndex": area.start_col - 1}
+    if area.end_row is not None:
+        out["endRowIndex"] = area.end_row
+    if area.end_col is not None:
+        out["endColumnIndex"] = area.end_col
+    return out
 
 
 # ---------------------------------------------------------------- 虛構的範例學習單

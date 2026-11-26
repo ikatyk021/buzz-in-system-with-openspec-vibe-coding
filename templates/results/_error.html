@@ -1,0 +1,17 @@
+{% comment %}寫回與匯出的錯誤（design D7）。參數：error（results.errors.WritebackError）。
+keep_preview 時這段會放在預覽上方（預覽保留可重試），因此不放「關閉」與「重新預覽」。{% endcomment %}
+<div class="writeback stack-sm" data-writeback-error-panel>
+  {% include "components/error.html" with error=error.error %}
+  {% if error.sheet_link %}
+    <p>本場活動的學習單：<a class="link" href="{{ error.sheet_link.1 }}" target="_blank" rel="noopener noreferrer">{{ error.sheet_link.0 }}</a></p>
+  {% endif %}
+  {% if error.google_link or not error.keep_preview %}
+    <div class="writeback__actions">
+      {% if error.google_link %}<a class="btn btn--primary" href="{% url 'teacher_questions' %}">前往連結 Google 帳號</a>{% endif %}
+      {% if not error.keep_preview %}
+        {% if error.retry_preview %}<button type="button" class="btn btn--primary" data-writeback-retry>重新預覽</button>{% endif %}
+        <button type="button" class="btn btn--ghost" data-writeback-close>關閉</button>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

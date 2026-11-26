@@ -19,9 +19,16 @@
     </div>
     <div data-result-dialog-body></div>
   </dialog>
+  {# 寫回 Google 試算表（answer-writeback；sheets-writeback-csv-export design D11）。不在輪詢區塊內 #}
+  <dialog class="writeback-dialog" data-writeback-dialog aria-labelledby="writeback-dialog-title"
+          data-preview-url="{% url 'writeback_preview' %}" data-confirm-url="{% url 'writeback_confirm' %}">
+    <h3 class="card__title" id="writeback-dialog-title">寫回 Google 試算表</h3>
+    <div class="writeback-dialog__body" data-writeback-body></div>
+  </dialog>
 {% endblock %}
 {% block after_body %}
   {{ block.super }}
   <script src="{% static 'js/live-sync.js' %}" defer></script>
   <script src="{% static 'js/teacher-activity.js' %}" defer></script>
+  <script src="{% static 'js/result-export.js' %}" defer></script>
 {% endblock %}

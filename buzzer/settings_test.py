@@ -38,3 +38,4 @@ GOOGLE_ALLOW_NETWORK = False
 # 測試刻意觸發的 Google 錯誤不印到主控台；紀錄仍會往上傳給 root（機敏資料掃描測試會檢查）
 LOGGING["handlers"]["null"] = {"class": "logging.NullHandler"}  # noqa: F405
 LOGGING["loggers"]["google_sheets"]["handlers"] = ["null"]  # noqa: F405
+LOGGING["loggers"]["results"]["handlers"] = ["null"]  # noqa: F405
