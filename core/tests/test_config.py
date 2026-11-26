@@ -1,5 +1,7 @@
 """app-foundation spec「啟動時檢查必要設定」（tasks 2.1、2.2、2.4）。"""
 
+import base64
+import secrets
 from pathlib import Path
 
 from django.conf import settings
@@ -94,6 +96,65 @@ class LoadConfigTests(SimpleTestCase):
             self.assertNotIn(value, text)
 
 
+class GoogleConfigTests(SimpleTestCase):
+    """app-foundation spec「Google 串接設定的檢查」（sheets-question-import task 1.2）。"""
+
+    # 值在執行時產生，同時當作「訊息不得含設定值」的檢查目標
+    def google(self, **overrides):
+        values = {
+            "GOOGLE_CLIENT_ID": "leak-check-client" + secrets.token_hex(4) + ".apps.googleusercontent.com",
+            "GOOGLE_CLIENT_SECRET": "LEAK-CHECK-" + secrets.token_urlsafe(12),
+            "GOOGLE_TOKEN_ENCRYPTION_KEY": base64.b64encode(secrets.token_bytes(32)).decode(),
+        }
+        values.update(overrides)
+        return env(**values)
+
+    def assert_rejected(self, environment, variable, rule_fragment):
+        return LoadConfigTests.assert_rejected(self, environment, variable, rule_fragment)
+
+    def test_all_blank_means_not_configured(self):
+        config = load_config(
+            env(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=" ", GOOGLE_TOKEN_ENCRYPTION_KEY=""), BASE
+        )
+        self.assertFalse(config.google_configured)
+        self.assertFalse(load_config(env(), BASE).google_configured)
+
+    def test_all_valid_means_configured(self):
+        environment = self.google()
+        config = load_config(environment, BASE)
+        self.assertTrue(config.google_configured)
+        self.assertEqual(len(config.google_token_encryption_key), 32)
+        text = repr(config)
+        self.assertNotIn(environment["GOOGLE_CLIENT_SECRET"], text)
+        self.assertNotIn(environment["GOOGLE_TOKEN_ENCRYPTION_KEY"], text)
+
+    def test_partial_settings_are_rejected(self):
+        environment = self.google(GOOGLE_TOKEN_ENCRYPTION_KEY=None)
+        message = self.assert_rejected(environment, "GOOGLE_TOKEN_ENCRYPTION_KEY", "32 bytes")
+        self.assertIn("全部填寫或全部留空", message)
+
+    def test_key_must_decode_to_32_bytes(self):
+        short = base64.b64encode(secrets.token_bytes(16)).decode()
+        self.assert_rejected(
+            self.google(GOOGLE_TOKEN_ENCRYPTION_KEY=short), "GOOGLE_TOKEN_ENCRYPTION_KEY", "32 bytes"
+        )
+        self.assert_rejected(
+            self.google(GOOGLE_TOKEN_ENCRYPTION_KEY="not base64 !!"),
+            "GOOGLE_TOKEN_ENCRYPTION_KEY",
+            "base64",
+        )
+
+    def test_client_id_and_secret_rules(self):
+        self.assert_rejected(
+            self.google(GOOGLE_CLIENT_ID="my-client-id-1234"),
+            "GOOGLE_CLIENT_ID",
+            ".apps.googleusercontent.com",
+        )
+        self.assert_rejected(
+            self.google(GOOGLE_CLIENT_SECRET="s" * 201), "GOOGLE_CLIENT_SECRET", "1–200"
+        )
+
+
 class AppliedSettingsTests(TestCase):
     def test_settings_follow_design(self):
         self.assertNotIn("django.contrib.admin", settings.INSTALLED_APPS)
@@ -132,6 +193,9 @@ class EnvExampleTests(SimpleTestCase):
                 "SESSION_IDLE_MINUTES",
                 "DATABASE_PATH",
                 "DJANGO_DEBUG",
+                "GOOGLE_CLIENT_ID",
+                "GOOGLE_CLIENT_SECRET",
+                "GOOGLE_TOKEN_ENCRYPTION_KEY",
             ],
         )
 

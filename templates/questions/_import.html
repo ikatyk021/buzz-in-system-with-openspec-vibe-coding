@@ -1,0 +1,31 @@
+{# 匯入學習單（question-import spec「讀取學習單並開始標註」、google-sheets-integration spec「試算表連結驗證」） #}
+<section class="card" aria-labelledby="import-title">
+  <h3 id="import-title" class="card__title">匯入學習單</h3>
+  <form class="stack-sm" method="post" action="{% url 'question_read' %}" novalidate data-submit-once>
+    {% csrf_token %}
+    <div class="field">
+      <label for="sheet-link">學習單連結</label>
+      <input class="input" id="sheet-link" name="link" type="url" inputmode="url" autocomplete="off"
+             value="{{ link_value }}" placeholder="https://docs.google.com/spreadsheets/d/…"
+             aria-invalid="{% if import_error %}true{% else %}false{% endif %}"
+             {% if import_error %}aria-describedby="sheet-link-error"{% endif %}
+             {% if not connected %}disabled{% endif %}>
+      {% include "components/error.html" with error=import_error id="sheet-link-error" %}
+    </div>
+    {% if sheet_choices %}
+      <div class="field">
+        <label for="sheet-tab">分頁</label>
+        <select class="select select--full" id="sheet-tab" name="sheet_id" {% if not connected %}disabled{% endif %}>
+          {% if selected_sheet_id is None %}<option value="">請選擇分頁</option>{% endif %}
+          {% for tab in sheet_choices %}
+            <option value="{{ tab.sheetId }}"{% if tab.sheetId == selected_sheet_id %} selected{% endif %}>{{ tab.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+    <div>
+      <button type="submit" class="btn btn--primary" {% if not connected %}disabled{% endif %}>讀取學習單</button>
+    </div>
+    {% for item in flash.import %}{% include "components/error.html" with error=item %}{% endfor %}
+  </form>
+</section>

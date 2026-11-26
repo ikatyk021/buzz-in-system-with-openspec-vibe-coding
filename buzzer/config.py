@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -45,6 +47,57 @@ class Config:
     session_idle_minutes: int
     database_path: Path
     debug: bool
+    # Google 試算表串接（sheets-question-import design D2）：三者全空＝未設定
+    google_client_id: str = ""
+    google_client_secret: str = field(default="", repr=False)
+    google_token_encryption_key: bytes = field(default=b"", repr=False)
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id)
+
+
+GOOGLE_CLIENT_ID_SUFFIX = ".apps.googleusercontent.com"
+GOOGLE_VARIABLES = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_ENCRYPTION_KEY")
+GOOGLE_RULES = {
+    "GOOGLE_CLIENT_ID": f"須為 1–200 字元，並以 {GOOGLE_CLIENT_ID_SUFFIX} 結尾",
+    "GOOGLE_CLIENT_SECRET": "須為 1–200 字元",
+    "GOOGLE_TOKEN_ENCRYPTION_KEY": "須為 base64 編碼，解碼後恰好 32 bytes",
+}
+
+
+def _decode_key(raw: str) -> bytes | None:
+    try:
+        key = base64.b64decode(raw.strip(), validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    return key if len(key) == 32 else None
+
+
+def _load_google(env: Mapping[str, str], problems: list[tuple[str, str]]):
+    """Google 串接的三個成組選填設定（app-foundation spec「Google 串接設定的檢查」）。"""
+    values = {name: _value(env, name) for name in GOOGLE_VARIABLES}
+    if all(v is None for v in values.values()):
+        return "", "", b""
+    group_rule = "Google 串接的三個設定須全部填寫或全部留空；"
+    client_id = (values["GOOGLE_CLIENT_ID"] or "").strip()
+    secret = (values["GOOGLE_CLIENT_SECRET"] or "").strip()
+    key_raw = values["GOOGLE_TOKEN_ENCRYPTION_KEY"]
+    key = _decode_key(key_raw) if key_raw is not None else None
+
+    for name, value in values.items():
+        if value is None:
+            problems.append((name, group_rule + "必填，" + GOOGLE_RULES[name]))
+    if values["GOOGLE_CLIENT_ID"] is not None and not (
+        len(client_id) <= 200 and client_id.endswith(GOOGLE_CLIENT_ID_SUFFIX)
+        and len(client_id) > len(GOOGLE_CLIENT_ID_SUFFIX)
+    ):
+        problems.append(("GOOGLE_CLIENT_ID", GOOGLE_RULES["GOOGLE_CLIENT_ID"]))
+    if values["GOOGLE_CLIENT_SECRET"] is not None and not 1 <= len(secret) <= 200:
+        problems.append(("GOOGLE_CLIENT_SECRET", GOOGLE_RULES["GOOGLE_CLIENT_SECRET"]))
+    if key_raw is not None and key is None:
+        problems.append(("GOOGLE_TOKEN_ENCRYPTION_KEY", GOOGLE_RULES["GOOGLE_TOKEN_ENCRYPTION_KEY"]))
+    return client_id, secret, key or b""
 
 
 def _value(env: Mapping[str, str], name: str) -> str | None:
@@ -96,6 +149,8 @@ def load_config(env: Mapping[str, str], base_dir: Path) -> Config:
     if not database_path.is_absolute():
         database_path = base_dir / database_path
 
+    google_client_id, google_secret, google_key = _load_google(env, problems)
+
     if problems:
         raise ConfigError(problems)
 
@@ -107,4 +162,7 @@ def load_config(env: Mapping[str, str], base_dir: Path) -> Config:
         session_idle_minutes=idle_minutes,
         database_path=database_path,
         debug=debug_raw == "true",
+        google_client_id=google_client_id,
+        google_client_secret=google_secret,
+        google_token_encryption_key=google_key,
     )

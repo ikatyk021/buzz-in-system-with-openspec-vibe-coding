@@ -1,0 +1,28 @@
+{# Google 帳號區塊（google-sheets-integration spec「以老師自己的 Google 帳號授權」「中斷 Google 連結」「Google 串接未設定時的行為」） #}
+<section class="card" aria-labelledby="google-title">
+  <h3 id="google-title" class="card__title">Google 帳號</h3>
+  <div class="stack-sm">
+    {% if not google_configured %}
+      <div class="error" role="alert">
+        <p class="error__message">系統尚未設定 Google 試算表串接</p>
+        <p class="error__hint">請聯絡系統管理者</p>
+      </div>
+    {% elif connected %}
+      <div class="question-row">
+        <p class="break-all">已連結 Google 帳號：{{ google_email }}</p>
+        <form method="post" action="{% url 'google_disconnect' %}"
+              data-confirm="確定要中斷 Google 連結嗎？已匯入的題目集會保留，之後要匯入需重新連結。">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--ghost">中斷 Google 連結</button>
+        </form>
+      </div>
+    {% else %}
+      <p>請先連結 Google 帳號，才能讀取學習單</p>
+      <form method="post" action="{% url 'google_connect' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">連結 Google 帳號</button>
+      </form>
+    {% endif %}
+    {% for item in flash.google %}{% include "components/error.html" with error=item %}{% endfor %}
+  </div>
+</section>

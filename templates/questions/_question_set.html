@@ -1,0 +1,29 @@
+{# 目前題目集（question-set spec「檢視目前題目集」「重新匯入」「清除題目集」） #}
+<section class="card" aria-labelledby="question-set-title">
+  <div class="question-row question-row--between">
+    <h3 id="question-set-title" class="card__title">目前題目集</h3>
+    {% if question_set %}
+      <div class="question-row">
+        <form method="post" action="{% url 'question_set_reimport' %}" data-submit-once>
+          {% csrf_token %}
+          <button type="submit" class="btn btn--ghost" {% if not connected %}disabled{% endif %}>重新匯入</button>
+        </form>
+        <form method="post" action="{% url 'question_set_clear' %}"
+              data-confirm="確定要清除目前的題目集嗎？試算表上的標註會保留，之後匯入可帶回。">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--ghost">清除題目集</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+  <div class="stack-sm">
+    {% for item in flash.set %}{% include "components/error.html" with error=item %}{% endfor %}
+    {% if question_set %}
+      <p class="break-all">{{ question_set.spreadsheet_title }}／{{ question_set.sheet_title }}・共 {{ question_set.question_count }} 題、{{ question_set.slot_count }} 個作答格</p>
+      <p class="text-sm">匯入時間：{{ question_set.imported_at|date:"Y/m/d H:i:s" }}</p>
+      {% include "questions/_question_list.html" with items=question_set_items %}
+    {% else %}
+      <p>尚未匯入任何題目，請貼上學習單連結開始匯入</p>
+    {% endif %}
+  </div>
+</section>

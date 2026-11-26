@@ -3,13 +3,19 @@
 以 settings_test 執行時產生的預設密碼、老師密碼與金鑰，掃描各種錯誤情境的回應內容與紀錄輸出。
 """
 
+import base64
+import json
 import logging
+import os
 
 from django.conf import settings
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from core.testing import create_student, create_teacher, login, login_student, login_teacher
+from google_sheets.models import GoogleConnection, OAuthState
+from questions.tests.helpers import QuestionTestCase, single_sample_doc
 
 TYPED_PASSWORD = "Typed-Wrong-Pass-123"
 
@@ -98,3 +104,73 @@ class SecretLeakTests(TestCase):
         self.assertIn("Internal Server Error", log_text)
         for secret in self.secrets():
             self.assertNotIn(secret, log_text)
+
+
+class GoogleSecretLeakTests(QuestionTestCase):
+    """app-foundation spec「機敏資料只來自環境變數且不外洩」的 Google 部分（sheets-question-import task 7.1）。
+
+    Google 用戶端密鑰、權杖加密金鑰，以及 FakeGoogle 在執行時發出的授權碼、access／refresh token，
+    不得出現在任何回應內容、轉址網址與紀錄中；資料庫中也找不到明文權杖。
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.collector = _Collector()
+        self.collector.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+        logging.getLogger().addHandler(self.collector)
+        self.addCleanup(logging.getLogger().removeHandler, self.collector)
+
+    def secrets(self):
+        key = settings.GOOGLE_TOKEN_ENCRYPTION_KEY
+        return [
+            settings.GOOGLE_CLIENT_SECRET,
+            os.environ["GOOGLE_TOKEN_ENCRYPTION_KEY"],
+            base64.urlsafe_b64encode(key).decode(),
+            *self.google.issued_secrets,
+        ]
+
+    def test_google_flows_never_leak_secrets(self):
+        responses = [self.page()]
+        auth_url, state = self.start_connect()
+        code = self.google.approve(auth_url)
+        responses.append(self.client.get(reverse("google_callback"), {"state": state, "code": code}))
+        responses.append(self.page())
+        book = self.add_single()
+        responses.append(self.read(book))
+        responses.append(self.page())
+        responses.append(self.save(single_sample_doc()))
+        responses.append(self.save({"questions": []}, revision=0))  # 409
+        responses.append(self.preview())
+        responses.append(self.confirm())
+        responses.append(self.page())
+        # 一次 Google 錯誤與一次授權失效
+        self.google.fail("get_spreadsheet", 500, "INTERNAL")
+        responses.append(self.read(book))
+        self.google.revoke_everything()
+        GoogleConnection.objects.update(access_token_expires_at=timezone.now())
+        responses.append(self.read(book))
+        responses.append(self.client.post(reverse("google_disconnect")))
+        responses.append(self.page())
+
+        self.assertIn(503, {r.status_code for r in responses})
+        self.assertIn(409, {r.status_code for r in responses})
+        self.assertGreaterEqual(len(self.google.issued_secrets), 3)  # 授權碼、access token、refresh token
+        for response in responses:
+            text = response.content.decode() + response.get("Location", "")
+            for secret in self.secrets():
+                self.assertNotIn(secret, text, f"{response.status_code} 回應含有機敏值")
+        self.assertNotIn(settings.GOOGLE_CLIENT_SECRET, auth_url)
+        log_text = "\n".join(self.collector.lines)
+        self.assertIn("Google 請求失敗", log_text)
+        for secret in self.secrets():
+            self.assertNotIn(secret, log_text)
+
+    def test_database_has_no_plaintext_tokens(self):
+        self.start_connect()
+        self.connect_google()
+        stored = json.dumps(
+            [list(GoogleConnection.objects.values()), list(OAuthState.objects.values())], default=str
+        )
+        self.assertTrue(GoogleConnection.objects.exists())
+        for secret in self.google.issued_secrets:
+            self.assertNotIn(secret, stored)

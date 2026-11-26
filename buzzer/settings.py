@@ -23,6 +23,15 @@ TEACHER_INITIAL_PASSWORD = _config.teacher_initial_password
 TEACHER_ACCOUNT = _config.teacher_account
 SESSION_IDLE_MINUTES = _config.session_idle_minutes
 
+# Google 試算表串接（sheets-question-import design D2）。三者全空時 GOOGLE_CONFIGURED 為 False，
+# 系統照常運作，只有題目匯入顯示「尚未設定」。名稱含 SECRET／KEY，Django 的錯誤報告會自動遮蔽。
+GOOGLE_CLIENT_ID = _config.google_client_id
+GOOGLE_CLIENT_SECRET = _config.google_client_secret
+GOOGLE_TOKEN_ENCRYPTION_KEY = _config.google_token_encryption_key
+GOOGLE_CONFIGURED = _config.google_configured
+# 測試設定會改為 False：任何沒有被替身取代的 Google 呼叫都會直接失敗（design D16）
+GOOGLE_ALLOW_NETWORK = True
+
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -32,6 +41,8 @@ INSTALLED_APPS = [
     "core",
     "accounts",
     "teams",
+    "google_sheets",
+    "questions",
 ]
 
 MIDDLEWARE = [
@@ -96,5 +107,33 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 WHITENOISE_USE_FINDERS = True
 WHITENOISE_AUTOREFRESH = DEBUG
+
+# 紀錄（sheets-question-import design D4）：runserver 的請求紀錄遮蔽 Google 導回網址中的 code／state；
+# Google 串接的警告只記錄狀態碼與錯誤種類，印在主控台。
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {"redact_oauth": {"()": "google_sheets.logging.RedactOAuthParams"}},
+    "formatters": {
+        "django.server": {
+            "()": "django.utils.log.ServerFormatter",
+            "format": "[{server_time}] {message}",
+            "style": "{",
+        }
+    },
+    "handlers": {
+        "django.server": {"level": "INFO", "class": "logging.StreamHandler", "formatter": "django.server"},
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        "django.server": {
+            "handlers": ["django.server"],
+            "level": "INFO",
+            "propagate": False,
+            "filters": ["redact_oauth"],
+        },
+        "google_sheets": {"handlers": ["console"], "level": "WARNING"},
+    },
+}
 
 del _config
