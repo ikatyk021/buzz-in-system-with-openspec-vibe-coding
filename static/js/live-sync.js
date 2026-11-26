@@ -216,8 +216,9 @@
 
   function showError(error, slot) {
     var html = error ? errorHtml(error) : '';
-    lastError = error ? { html: html, at: Date.now() } : null;
     var target = slot || region.querySelector('[data-op-error]');
+    // 只記住輪詢區塊內的錯誤（替換區塊後要保留）；區塊外（例如結果對話框）的錯誤不會被替換
+    if (!target || region.contains(target)) lastError = error ? { html: html, at: Date.now() } : null;
     if (target) {
       target.innerHTML = html;
       if (error && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' });

@@ -160,7 +160,7 @@ class CsvRowTests(CsvTestCase):
         """「作廢輪次不出現」「重新作答中的題目」。"""
         self.start()
         self.finish(1, 1, answers={1: ["舊答案"]})
-        self.simulate_reopen(1)
+        self.reopen(1)
         self.submit(3, 1, "新答案")
         lines = self.lines(self.download())[1:]
         self.assertEqual([line for line in lines if line.startswith("1,")], ["1,,作答中,,,,,"])

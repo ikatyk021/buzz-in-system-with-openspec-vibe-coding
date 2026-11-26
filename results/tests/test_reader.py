@@ -48,15 +48,28 @@ class ReaderTests(ResultsTestCase):
     def test_voided_rounds_are_never_read(self):
         activity = self.start()
         self.finish(1, 1, answers={1: ["舊答案"]})
-        self.simulate_reopen(1)
+        self.reopen(1)
         self.submit(2, 1, "新答案")
         reopened = reader.outcomes(activity)[0]
         self.assertEqual(reopened.status, reader.ANSWERING)
-        self.assertEqual(reopened.submissions, [])  # 作答中：連作廢的舊輪次也不讀
+        self.assertEqual(reopened.submissions, [])  # 作答中：重新開放前的舊輪次（此時尚未作廢）也不讀
         self.close(1)
         closed = reader.outcomes(activity)[0]
         self.assertEqual(closed.round_number, 2)
         self.assertEqual([(s.group_number, s.answers) for s in closed.submissions], [(2, {0: "新答案"})])
+
+    def test_restart_restores_previous_result(self):
+        """activity-extras：重新作答時伺服器重新啟動 → 恢復原結果，寫回與匯出讀回原本的輪次。"""
+        from activities.recovery import RESTORED, recover_after_restart
+
+        activity = self.start()
+        self.finish(1, 1, answers={1: ["原本的答案"]})
+        self.reopen(1)
+        self.submit(2, 1, "被取消的答案")
+        self.assertEqual(recover_after_restart().kind, RESTORED)
+        restored = reader.outcomes(activity)[0]
+        self.assertEqual((restored.status, restored.round_number), (reader.CLOSED, 1))
+        self.assertEqual([(s.group_number, s.answers) for s in restored.submissions], [(1, {0: "原本的答案"})])
 
     def test_no_student_data(self):
         activity = self.start()

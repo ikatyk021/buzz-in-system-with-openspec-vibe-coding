@@ -81,7 +81,11 @@ def current_round(question: ActivityQuestion) -> QuestionRound | None:
 
 
 def valid_closed_round(question: ActivityQuestion) -> QuestionRound | None:
-    """題目的有效結果所在的輪次：已結束且未作廢（activity-control「輪次與作廢」）。"""
+    """題目已結束且未作廢的輪次（activity-control「輪次與作廢」）。
+
+    重新開放後作答中的題目，舊輪要到新一輪結束時才作廢，此時仍會回傳舊輪；
+    因此讀取「有效結果」時必須先確認題目狀態為已結束（`question_result()`，activity-extras design D3）。
+    """
     return question.rounds.filter(closed_at__isnull=False, voided=False).first()
 
 
@@ -125,7 +129,12 @@ def _event(activity, type_, *, at, actor=None, question=None, detail=""):
 
 
 def _close_round(activity, question, rnd, *, reason, closed_at, actor, event_at=None):
-    """結束目前題目的輪次：寫入結束時間與原因，活動進入「已結束」。呼叫端必須已在交易內。"""
+    """結束目前題目的輪次：寫入結束時間與原因，活動進入「已結束」。呼叫端必須已在交易內。
+
+    重新開放的新一輪結束時，先把該題其他已結束且未作廢的輪次標為作廢，新一輪成為唯一有效的輪次
+    （SpecKit 004 research R5；先作廢再結束，不會違反「每題至多一個已結束且未作廢的輪次」）。
+    """
+    question.rounds.filter(closed_at__isnull=False, voided=False).exclude(pk=rnd.pk).update(voided=True)
     rnd.closed_at = closed_at
     rnd.closed_reason = reason
     rnd.save(update_fields=["closed_at", "closed_reason"])
@@ -271,6 +280,44 @@ class OpenResult:
     already: bool = False
 
 
+NOT_CLOSED = ("只有已結束的題目可以重新開放", "未開放的題目請按「開始搶答」")
+REOPEN_NOT_CONFIRMED = ("重新開放會取代本題目前的結果", "請確認後再送出")
+
+
+def _answering_conflict(activity: Activity, question: ActivityQuestion) -> OpenResult:
+    """作答中再開放：同一題視為成功（冪等），其他題拒絕。"""
+    if activity.current_question_id == question.pk:
+        return OpenResult(question, current_round(question), already=True)
+    raise _reject(
+        f"目前{question_title(activity.current_question)}作答中，請先結束搶答再開放其他題目",
+        "按「結束搶答」後再開放下一題",
+    )
+
+
+def _open_round(activity, question, seconds, teacher, now, *, event_type, detail) -> QuestionRound:
+    """開放與重新開放共用：建立新輪次與參與組別，活動進入作答中。呼叫端必須已在交易內。"""
+    question.current_round += 1
+    question.status = Status.ANSWERING
+    question.save(update_fields=["current_round", "status"])
+    rnd = QuestionRound.objects.create(
+        question=question,
+        number=question.current_round,
+        seconds=seconds,
+        opened_at=now,
+        ends_at=now + timedelta(seconds=seconds),
+        opened_by=teacher,
+    )
+    RoundParticipant.objects.bulk_create(
+        RoundParticipant(round=rnd, group_number=number, member_count=count)
+        for number, count in groups_with_members()
+    )
+    activity.phase = Phase.ANSWERING
+    activity.current_question = question
+    activity.save(update_fields=["phase", "current_question"])
+    _event(activity, event_type, at=now, actor=teacher, question=question, detail=detail)
+    return rnd
+
+
 def open_question(teacher, question_id, raw_seconds=None) -> OpenResult:
     seconds = parse_seconds(raw_seconds)
     close_if_due()
@@ -280,34 +327,52 @@ def open_question(teacher, question_id, raw_seconds=None) -> OpenResult:
         _close_due_locked(activity, now)
         question = _get_question(activity, question_id)
         if activity.phase == Phase.ANSWERING:
-            if activity.current_question_id == question.pk:
-                return OpenResult(question, current_round(question), already=True)
-            raise _reject(
-                f"目前{question_title(activity.current_question)}作答中，請先結束搶答再開放其他題目",
-                "按「結束搶答」後再開放下一題",
-            )
+            return _answering_conflict(activity, question)
         if question.status == Status.CLOSED:
-            raise _reject("此題已結束，不能再次開放", "請選擇其他題目")
+            raise _reject(f"{question_title(question)}已結束", "如需重答請使用「重新開放」")
         # 等待開放或已結束，且題目未開放
-        question.current_round += 1
-        question.status = Status.ANSWERING
-        question.save(update_fields=["current_round", "status"])
-        rnd = QuestionRound.objects.create(
-            question=question,
-            number=question.current_round,
-            seconds=seconds,
-            opened_at=now,
-            ends_at=now + timedelta(seconds=seconds),
-            opened_by=teacher,
+        rnd = _open_round(
+            activity, question, seconds, teacher, now, event_type=ActivityEvent.Type.QUESTION_OPENED, detail=str(seconds)
         )
-        RoundParticipant.objects.bulk_create(
-            RoundParticipant(round=rnd, group_number=number, member_count=count)
-            for number, count in groups_with_members()
+    return OpenResult(question, rnd)
+
+
+def winner_of(question: ActivityQuestion) -> int | None:
+    """已結束題目目前有效結果的搶答成功組號；無人送出或沒有有效結果時為 None。"""
+    rnd = valid_closed_round(question)
+    if rnd is None:
+        return None
+    return rnd.submissions.filter(rank=1).values_list("group_number", flat=True).first()
+
+
+def reopen_question(teacher, question_id, raw_seconds=None, confirmed=False) -> OpenResult:
+    """重新開放已結束的題目（activity-control「重新開放已結束的題目」；activity-extras design D2）。
+
+    新一輪在此建立；舊輪要到新一輪結束時才作廢（`_close_round`），因此重新啟動時刪掉新一輪即可恢復原結果。
+    """
+    seconds = parse_seconds(raw_seconds)
+    close_if_due()
+    with transaction.atomic():
+        now = clock.now()
+        activity = _require_open_activity()
+        _close_due_locked(activity, now)
+        question = _get_question(activity, question_id)
+        if activity.phase == Phase.ANSWERING:
+            return _answering_conflict(activity, question)
+        if question.status != Status.CLOSED:
+            raise _reject(*NOT_CLOSED)
+        if not confirmed:
+            raise _reject(*REOPEN_NOT_CONFIRMED)
+        replaced = winner_of(question)
+        rnd = _open_round(
+            activity,
+            question,
+            seconds,
+            teacher,
+            now,
+            event_type=ActivityEvent.Type.QUESTION_REOPENED,
+            detail=f"{seconds};{replaced if replaced is not None else '-'}",
         )
-        activity.phase = Phase.ANSWERING
-        activity.current_question = question
-        activity.save(update_fields=["phase", "current_question"])
-        _event(activity, ActivityEvent.Type.QUESTION_OPENED, at=now, actor=teacher, question=question, detail=str(seconds))
     return OpenResult(question, rnd)
 
 
@@ -425,7 +490,9 @@ class QuestionResult:
 
 
 def question_result(question: ActivityQuestion) -> QuestionResult | None:
-    """已結束題目的結果：只讀未作廢的已結束輪次；尚未結束時回傳 None。"""
+    """已結束題目的結果：只讀未作廢的已結束輪次；題目不是已結束（含重新開放後作答中）時回傳 None。"""
+    if question.status != Status.CLOSED:
+        return None
     rnd = valid_closed_round(question)
     if rnd is None:
         return None
@@ -434,9 +501,11 @@ def question_result(question: ActivityQuestion) -> QuestionResult | None:
 
 
 def winners_by_question(activity: Activity) -> dict[int, int | None]:
-    """每個已結束題目的搶答成功組號（無人送出為 None），只讀有效輪次。"""
+    """每個已結束題目的搶答成功組號（無人送出為 None），只讀已結束題目的有效輪次（activity-extras design D3）。"""
     result: dict[int, int | None] = {}
-    rounds = QuestionRound.objects.filter(question__activity=activity, closed_at__isnull=False, voided=False)
+    rounds = QuestionRound.objects.filter(
+        question__activity=activity, question__status=Status.CLOSED, closed_at__isnull=False, voided=False
+    )
     for rnd in rounds:
         result[rnd.question_id] = None
     for sub in Submission.objects.filter(round__in=rounds, rank=1).select_related("round"):

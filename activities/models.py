@@ -217,16 +217,20 @@ class ActivityEvent(models.Model):
     class Type(models.TextChoices):
         STARTED = "STARTED", "開始活動"
         QUESTION_OPENED = "QUESTION_OPENED", "開放題目"
+        # 重新開放已結束的題目；detail 為「秒數;被取代的成功組號或 -」（activity-extras design D2）
+        QUESTION_REOPENED = "QUESTION_REOPENED", "重新開放題目"
         QUESTION_CLOSED = "QUESTION_CLOSED", "結束題目"
         BACK_TO_WAITING = "BACK_TO_WAITING", "回到等待畫面"
         ENDED = "ENDED", "結束活動"
+        # 伺服器在作答中重新啟動而取消作答；detail 為 CANCELLED 或 RESTORED（activity-extras design D5）
+        RESTART_CANCELLED = "RESTART_CANCELLED", "重新啟動取消作答"
 
     activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name="events")
     at = models.DateTimeField()
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
-    type = models.CharField(max_length=16, choices=Type.choices)
+    type = models.CharField(max_length=20, choices=Type.choices)
     question = models.ForeignKey(
         ActivityQuestion, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )

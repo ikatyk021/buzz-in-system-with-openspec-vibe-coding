@@ -1,0 +1,21 @@
+{# 結果對話框的內容（activity-monitor「查看已結束題目的結果」）。參數：board（不含在線人數）、in_dialog、reopen（reopen_form 的結果或 None） #}
+{% include "activities/_result_board.html" %}
+{% if reopen %}
+  <section class="card stack-sm reopen-panel" aria-labelledby="reopen-title">
+    <h4 class="card__title" id="reopen-title">重新開放這一題</h4>
+    <p class="text-sm">重新開放後各組都可重新送出，新一輪結束時取代目前的結果。</p>
+    <div data-op-error></div>
+    <form method="post" action="{% url 'activity_reopen' %}" class="open-form" data-activity-op
+          data-op-confirm="{{ reopen.confirm }}">
+      <input type="hidden" name="question" value="{{ reopen.question_id }}">
+      <input type="hidden" name="confirm" value="1">
+      <div class="field open-form__seconds">
+        <label for="reopen-seconds">作答秒數</label>
+        <input class="input" id="reopen-seconds" name="seconds" value="60" inputmode="numeric" autocomplete="off"
+               aria-describedby="reopen-seconds-hint">
+        <p class="text-sm" id="reopen-seconds-hint">5～600 秒</p>
+      </div>
+      <button type="submit" class="btn btn--secondary" data-requires-connection>重新開放</button>
+    </form>
+  </section>
+{% endif %}

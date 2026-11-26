@@ -51,6 +51,7 @@
 - [x] 7.4 執行 `python manage.py test` 與 `openspec validate sheets-writeback-csv-export --strict`，記錄結果；交由使用者依 README 人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
   - 自動驗證結果（2026-11-26）：`python manage.py test` 492 個測試全數通過（原有 394 個＋本 change 98 個）；`makemigrations --check` 無差異；`openspec validate sheets-writeback-csv-export --strict` 通過。使用者依 README「人工驗證清單（sheets-writeback-csv-export）」操作後回報驗證完成（2026-11-26）。
 - [ ] 7.5 經使用者確認後在本 branch commit；`activity-extras` 若已先合併，先合併 `main`、解決衝突並重跑 7.4；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 005 F10＋F11、與 SpecKit 的兩個差異，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
+  - 進度（2026-11-26）：已 commit（`3eefec3`）並推送到 `sheets-writeback-csv-export`。`activity-extras` 先合併（PR #6，`93cae0e`），已把 `main` 合併進本 branch：`README.md`、`accounts/tests/test_students.py`、`buzzer/settings.py` 的衝突皆為兩邊各自新增，保留兩邊內容；`results` 的 migration 只依賴 `activities` 0001，不受 0002 影響。測試改用 `services.reopen_question` 重新開放，並新增「重新作答時伺服器重新啟動 → 讀回原結果」的測試。合併後 552 個測試全數通過，兩個 change 的 strict 驗證皆通過。
 
 ## Workflow follow-up
 

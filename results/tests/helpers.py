@@ -1,15 +1,14 @@
 """寫回與匯出測試的共用工具。
 
-沿用 activities 的 `ActivityTestCase`（老師、題目集、各組學生、可控制的時間）。重新開放（作廢舊輪次）是
-`activity-extras` 的功能，這裡以直接改資料表的方式模擬：舊輪次標為作廢、建立新輪次並回到作答中。
+沿用 activities 的 `ActivityTestCase`（老師、題目集、各組學生、可控制的時間）。重新開放使用 `activity-extras`
+的 `services.reopen_question`：舊輪次在新一輪結束時才作廢，作答中的題目不提供任何送出內容。
 """
 
 from datetime import timedelta
 
 from django.utils import timezone
 
-from activities import clock, services
-from activities.models import Activity, ActivityQuestion, QuestionRound, RoundParticipant
+from activities import services
 from activities.tests.helpers import ActivityTestCase, group, single  # noqa: F401  (給測試模組使用)
 from google_sheets import codec
 from google_sheets.crypto import TokenCipher
@@ -83,31 +82,9 @@ class ResultsTestCase(ActivityTestCase):
             self.submit(g, position, *texts)
         self.close(position)
 
-    def simulate_reopen(self, position, seconds=60):
-        """模擬 activity-extras 的重新開放：目前輪次作廢，建立新輪次並進入作答中。"""
-        question = self.q(position)
-        activity = question.activity
-        old = services.current_round(question)
-        old.voided = True
-        old.save(update_fields=["voided"])
-        now = clock.now()
-        rnd = QuestionRound.objects.create(
-            question=question,
-            number=question.current_round + 1,
-            seconds=seconds,
-            opened_at=now,
-            ends_at=now + timedelta(seconds=seconds),
-            opened_by=self.teacher,
-        )
-        for number, count in services.groups_with_members():
-            RoundParticipant.objects.create(round=rnd, group_number=number, member_count=count)
-        question.current_round = rnd.number
-        question.status = ActivityQuestion.Status.ANSWERING
-        question.save(update_fields=["current_round", "status"])
-        activity.phase = Activity.Phase.ANSWERING
-        activity.current_question = question
-        activity.save(update_fields=["phase", "current_question"])
-        return rnd
+    def reopen(self, position, seconds=60):
+        """重新開放已結束的題目（activity-extras），回傳新的輪次。"""
+        return services.reopen_question(self.teacher, self.q(position).pk, str(seconds), confirmed=True).round
 
 
 class WritebackTestCase(FakeGoogleMixin, ResultsTestCase):

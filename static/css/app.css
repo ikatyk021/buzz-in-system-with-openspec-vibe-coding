@@ -1372,6 +1372,15 @@ body.is-offline {
   overflow-wrap: anywhere;
 }
 
+/* 各組在線人數（activity-extras design D7）：在線為成功色，離線為次要文字色 */
+.presence {
+  color: var(--color-success);
+}
+
+.presence--offline {
+  color: var(--color-text-muted);
+}
+
 /* 答案：純文字、保留換行；超過 6 行時以 details 展開／收合 */
 .answer {
   white-space: pre-wrap;

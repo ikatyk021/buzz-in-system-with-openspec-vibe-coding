@@ -17,7 +17,7 @@ from django.urls import reverse
 
 from accounts.models import User
 
-from . import services
+from . import presence, recovery, services
 from .countdown import to_ms
 from .models import Activity, ActivityQuestion, QuestionRound
 
@@ -31,6 +31,7 @@ END_ANSWERING = "目前題目作答中，結束活動會先結束本題並保留
 END_NOT_OPENED = "尚有 {count} 題未開放，結束後無法再開放本場題目。"
 END_CONFIRM = "確定結束活動？"
 NEW_ACTIVITY_CONFIRM = "確定要開始新活動嗎？上一場的結果會保留，但不再顯示於新活動。"
+REOPEN_CONFIRM = "重新開放會取代{title}目前的結果（{current}），確定重新開放？"
 
 
 def version_of(view: dict) -> str:
@@ -135,7 +136,12 @@ def student_view(student) -> dict:
 # ---------------------------------------------------------------- 老師
 
 
-def _start_panel(previous: Activity | None) -> dict:
+def _presence(number: int, online: dict, members: dict) -> dict:
+    """組別列的在線人數：在線 x／y（y 為該組目前人數）；x 為 0 時畫面顯示「離線」（activity-extras design D7）。"""
+    return {"online": online.get(number, 0), "members": members.get(number, 0)}
+
+
+def _start_panel(previous: Activity | None, online: dict) -> dict:
     req = services.start_requirements()
     links = {
         services.NO_QUESTION_SET: ("前往題目管理", reverse("teacher_questions")),
@@ -150,7 +156,7 @@ def _start_panel(previous: Activity | None) -> dict:
             if req.question_set and req.question_count
             else None
         ),
-        "groups": [{"name": services.group_name(n), "count": c} for n, c in req.groups],
+        "groups": [{"name": services.group_name(n), "count": c, "online": online.get(n, 0)} for n, c in req.groups],
         "problems": [
             {"message": p.message, "hint": p.hint, "link_label": links[p][0], "link_url": links[p][1]}
             for p in req.problems
@@ -186,10 +192,15 @@ def _summary(activity: Activity) -> dict:
     return {"total": len(questions), "done": done, "rows": rows}
 
 
-def _submission_rows(rnd: QuestionRound, question: ActivityQuestion, *, include_unsent=True) -> dict:
+def _submission_rows(rnd: QuestionRound, question: ActivityQuestion, presence_info=None) -> dict:
+    """各組列。presence_info 為 (在線, 人數) 時每列附帶在線人數；None 時不帶（結果對話框）。"""
     parts_by_index = {p.part_index: p.part_label for p in question.parts.all()}
     submissions = list(rnd.submissions.select_related("student").prefetch_related("parts").order_by("rank"))
     submitted = {s.group_number for s in submissions}
+
+    def presence_of(number):
+        return _presence(number, *presence_info) if presence_info is not None else None
+
     rows = [
         {
             "rank": s.rank,
@@ -197,19 +208,24 @@ def _submission_rows(rnd: QuestionRound, question: ActivityQuestion, *, include_
             "elapsed": elapsed_text(rnd.opened_at, s.received_at),
             "student_name": s.student.display_name,
             "answers": _answers(s, parts_by_index, question.is_group),
+            "presence": presence_of(s.group_number),
         }
         for s in submissions
     ]
     participants = list(rnd.participants.all())
-    unsent = [services.group_name(p.group_number) for p in participants if p.group_number not in submitted]
+    unsent = [
+        {"group_name": services.group_name(p.group_number), "presence": presence_of(p.group_number)}
+        for p in participants
+        if p.group_number not in submitted
+    ]
     return {"rows": rows, "unsent": unsent, "submitted": len(submissions), "total": len(participants)}
 
 
-def result_board(question: ActivityQuestion) -> dict | None:
+def result_board(question: ActivityQuestion, presence_info=None) -> dict | None:
     result = services.question_result(question)
     if result is None:
         return None
-    board = _submission_rows(result.round, question)
+    board = _submission_rows(result.round, question, presence_info)
     board.update(
         question_id=question.pk,
         title=f"{services.question_title(question)}結果",
@@ -219,9 +235,22 @@ def result_board(question: ActivityQuestion) -> dict | None:
     return board
 
 
-def _monitor(question: ActivityQuestion) -> dict:
+def reopen_form(question: ActivityQuestion) -> dict | None:
+    """結果對話框中的重新開放表單：只在活動等待開放或已結束、且題目已結束時提供（activity-extras design D2）。"""
+    activity = question.activity
+    if activity.phase not in (Phase.WAITING, Phase.CLOSED) or question.status != Status.CLOSED:
+        return None
+    winner = services.winner_of(question)
+    current = f"{services.group_name(winner)}搶答成功" if winner else "無人送出"
+    return {
+        "question_id": question.pk,
+        "confirm": REOPEN_CONFIRM.format(title=services.question_title(question), current=current),
+    }
+
+
+def _monitor(question: ActivityQuestion, presence_info) -> dict:
     rnd = services.current_round(question)
-    board = _submission_rows(rnd, question)
+    board = _submission_rows(rnd, question, presence_info)
     board.update(
         question=question_item(question),
         ends_at_ms=to_ms(rnd.ends_at),
@@ -233,8 +262,10 @@ def _monitor(question: ActivityQuestion) -> dict:
 
 def teacher_view(selected=None) -> dict:
     activity = services.latest_activity()
+    # 各組在線人數只放在老師畫面（activity-monitor「各組在線人數」；activity-extras design D6、D7）
+    online = presence.online_by_group()
     if activity is None or activity.phase == Phase.ENDED:
-        view = {"state": "IDLE", "start": _start_panel(activity)}
+        view = {"state": "IDLE", "start": _start_panel(activity, online)}
         if activity is not None:
             view["summary"] = _summary(activity)
         return view
@@ -247,6 +278,8 @@ def teacher_view(selected=None) -> dict:
         "phase_label": activity.phase_label,
         "done": sum(1 for q in questions if q.status == Status.CLOSED),
         "total": len(questions),
+        # 伺服器重新啟動取消作答的提示，老師下一次操作後消失（activity-extras design D5）
+        "notice": recovery.restart_notice(activity),
     }
 
     chosen = None
@@ -255,10 +288,11 @@ def teacher_view(selected=None) -> dict:
         chosen = chosen or services.next_question(activity, questions)
         view["open_form"] = question_item(chosen) if chosen else None
         view["all_done"] = not not_opened
+    presence_info = (online, dict(services.groups_with_members()))
     if activity.phase == Phase.ANSWERING:
-        view["monitor"] = _monitor(activity.current_question)
+        view["monitor"] = _monitor(activity.current_question, presence_info)
     if activity.phase == Phase.CLOSED:
-        view["result"] = result_board(activity.current_question)
+        view["result"] = result_board(activity.current_question, presence_info)
 
     view["questions"] = [
         {

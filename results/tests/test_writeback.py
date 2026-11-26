@@ -276,7 +276,7 @@ class PreviewTests(Base):
         """「只讀有效輪次」。"""
         self.start()
         self.finish(2, 1, answers={1: ["作廢的答案"]})
-        self.simulate_reopen(2)
+        self.reopen(2)
         self.submit(3, 2, "新一輪的答案")
         self.close(2)
         p = self.preview()
