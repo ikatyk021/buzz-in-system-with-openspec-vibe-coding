@@ -1081,3 +1081,434 @@ select {
     grid-template-columns: minmax(0, 1fr) 24rem;
   }
 }
+
+/* ── 搶答活動（buzzer-activity-core design D8、D12）──────────────────────────
+ * 老師頁：狀態列＋主要區＋題目清單，1024px 以上清單在左、主要區在右；學生頁：標題列＋各階段畫面。
+ * 倒數只用 --color-primary（深藍）與 --color-accent（橘），兩端共用同一組規則（answer-countdown spec）。
+ */
+.textarea {
+  min-height: 6rem;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+
+/* 斷線提示列：固定在頂端、固定高度；顯示時 body 加上 is-offline，作答頁倒數列改固定在提示列下方 */
+.connection-banner {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  height: var(--connection-banner-h);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-align: center;
+}
+
+.connection-banner[hidden] {
+  display: none;
+}
+
+body.is-offline {
+  --answering-sticky-top: var(--connection-banner-h);
+  padding-top: var(--connection-banner-h);
+}
+
+.connection-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-success);
+}
+
+.connection-label.is-offline {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+/* 倒數（SpecKit 007）：數字顏色依 data-phase，歸零文字與一般狀態同為深藍 */
+.countdown {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.countdown__label {
+  font-size: var(--font-size-sm);
+}
+
+.countdown__value {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+}
+
+.countdown[data-phase="urgent"] .countdown__value {
+  color: var(--color-accent);
+}
+
+.countdown[data-phase="expired"] .countdown__value {
+  font-size: var(--font-size-md);
+}
+
+/* 徽章與標籤 */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--color-accent);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.phase-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--color-cream-300);
+  padding: var(--space-1) var(--space-3);
+  font-weight: 700;
+}
+
+.phase-badge--answering {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.team-chip,
+.group-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgb(31 58 147 / 40%);
+  border-radius: 999px;
+  background: var(--color-cream-50);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-primary);
+}
+
+.group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* 老師頁版面 */
+.activity-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--color-cream-300);
+  border-radius: var(--radius-card);
+  background: var(--color-cream-100);
+  padding: var(--space-2) var(--space-4);
+}
+
+.activity-status__end {
+  margin-left: auto;
+}
+
+.activity-layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-areas:
+    "main"
+    "side";
+}
+
+.activity-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.activity-side {
+  grid-area: side;
+  min-width: 0;
+}
+
+.activity-questions,
+.group-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.activity-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-cream-300);
+  border-radius: 0.5rem;
+  background: var(--color-cream-50);
+  padding: var(--space-2) var(--space-3);
+}
+
+.activity-question.is-selected {
+  border: 2px solid var(--color-primary);
+}
+
+.activity-question__title {
+  font-weight: 700;
+}
+
+.activity-question__status {
+  font-size: var(--font-size-sm);
+}
+
+.status-text--answering {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.open-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.open-form__seconds {
+  width: 9rem;
+}
+
+.question-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.question-body__stem,
+.question-body__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.question-body__parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.monitor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.monitor__head .card__title {
+  margin-bottom: 0;
+}
+
+.monitor__count {
+  font-weight: 700;
+}
+
+/* 各組列（監控看板、結果看板、學生結果揭曉共用） */
+.group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.group-row {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  border: 1px solid var(--color-cream-300);
+  border-radius: 0.5rem;
+  background: var(--color-cream-50);
+  padding: var(--space-2) var(--space-3);
+}
+
+.group-row--first {
+  border: 2px solid var(--color-accent);
+}
+
+.group-row--own {
+  box-shadow: inset 4px 0 0 var(--color-primary);
+}
+
+.group-row--unsent {
+  color: var(--color-text-muted);
+}
+
+.group-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.group-row__rank {
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.group-row__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* 答案：純文字、保留換行；超過 6 行時以 details 展開／收合 */
+.answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer-more summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.answer-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.answer-more__toggle {
+  display: inline-flex;
+  min-height: var(--touch-min);
+  align-items: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.answer-more__close,
+.answer-more[open] .answer-more__open,
+.answer-more[open] .answer--preview {
+  display: none;
+}
+
+.answer-more[open] .answer-more__close {
+  display: inline;
+}
+
+.result-dialog {
+  width: min(48rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  border: 1px solid var(--color-cream-300);
+  border-radius: var(--radius-card);
+  background: var(--color-cream-50);
+  padding: var(--space-4);
+  color: var(--color-ink);
+}
+
+.result-dialog::backdrop {
+  background: rgb(43 42 39 / 40%);
+}
+
+.result-dialog__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.result-dialog__head .card__title {
+  margin-bottom: 0;
+}
+
+/* 學生搶答頁 */
+.buzzer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.buzzer-top__title {
+  margin-bottom: 0;
+}
+
+.buzzer-top__home {
+  margin-left: auto;
+}
+
+.buzzer-message {
+  font-size: var(--font-size-lg);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* 作答頁的題號與倒數列：捲動時固定在頂端（斷線時在提示列下方），不透明背景 */
+.answering-head {
+  position: sticky;
+  top: var(--answering-sticky-top, 0);
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-cream-300);
+  background: var(--color-cream-50);
+  padding: var(--space-2) 0;
+}
+
+.answering-head__title {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.answer-field textarea {
+  scroll-margin-top: calc(var(--answering-head-h) + var(--answering-sticky-top, 0px));
+}
+
+.answer-count.is-over {
+  font-weight: 700;
+  color: var(--color-danger);
+}
+
+.answer-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.own-result {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+
+.own-result--won {
+  color: var(--color-success);
+}
+
+.student-home .btn--primary {
+  align-self: flex-start;
+}
+
+@media (min-width: 1024px) {
+  .activity-layout {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-areas: "side main";
+    align-items: start;
+  }
+}

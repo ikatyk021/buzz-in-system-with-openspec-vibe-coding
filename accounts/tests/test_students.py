@@ -281,6 +281,17 @@ class NoBulkFeaturesTests(TestCase):
                 "google_connect",
                 "google_callback",
                 "google_disconnect",
+                # buzzer-activity-core：搶答活動的輪詢與操作（沒有開發工具或模擬操作的路由）
+                "activity_teacher_state",
+                "activity_start",
+                "activity_open",
+                "activity_close",
+                "activity_back_to_waiting",
+                "activity_end",
+                "activity_question_result",
+                "student_buzzer",
+                "student_buzzer_state",
+                "student_buzzer_submit",
             },
         )
 

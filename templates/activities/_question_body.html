@@ -1,0 +1,13 @@
+{# 完整題目：共同題幹與各小題的題目文字（題組依小題分列）。參數：question（question_item） #}
+<div class="question-body">
+  {% if question.stem_text %}<p class="question-body__stem">{{ question.stem_text }}</p>{% endif %}
+  {% if question.is_group %}
+    <ol class="question-body__parts">
+      {% for part in question.parts %}
+        <li><span class="part-label">{{ part.part_label }}</span><span class="question-body__text">{{ part.text }}</span></li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    {% for part in question.parts %}<p class="question-body__text">{{ part.text }}</p>{% endfor %}
+  {% endif %}
+</div>

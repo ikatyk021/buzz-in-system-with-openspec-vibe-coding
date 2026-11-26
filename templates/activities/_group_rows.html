@@ -1,0 +1,19 @@
+{# 各組列：已送出的組別依順位，接著是未送出的參與組別。參數：board、first_label #}
+<ol class="group-rows">
+  {% for row in board.rows %}
+    <li class="group-row{% if row.rank == 1 %} group-row--first{% endif %}">
+      <div class="group-row__head">
+        <span class="group-row__rank">第 {{ row.rank }} 名</span>
+        <span class="group-row__name">{{ row.group_name }}</span>
+        {% if row.rank == 1 %}<span class="badge">{{ first_label }}</span>{% endif %}
+      </div>
+      <p class="group-row__meta text-sm">開放後 {{ row.elapsed }} 秒・送出者：{{ row.student_name }}</p>
+      {% for item in row.answers %}{% include "activities/_answer.html" %}{% endfor %}
+    </li>
+  {% endfor %}
+  {% for name in board.unsent %}
+    <li class="group-row group-row--unsent">
+      <div class="group-row__head"><span class="group-row__name">{{ name }}</span><span class="text-sm">未送出</span></div>
+    </li>
+  {% endfor %}
+</ol>

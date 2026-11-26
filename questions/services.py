@@ -322,6 +322,8 @@ def confirm(user, draft_id) -> ConfirmResult:
             raise QuestionError("SHEET_CHANGED")
         sheets.replace_annotations(user, draft.spreadsheet_id, draft.sheet_id, codec.encode(doc, draft.sheet_id))
         with transaction.atomic():
+            # 呼叫 Google 的數秒間可能有人開始活動：在取代題目集的交易內再檢查一次（buzzer-activity-core design D11）
+            ensure_unlocked()
             qs = _save_question_set(user, draft, doc, snapshot)
             ImportDraft.objects.filter(pk=draft.pk).update(
                 status=ImportDraft.Status.CONFIRMED,
@@ -355,6 +357,7 @@ def clear_question_set(user) -> bool:
     """清除題目集（question-set spec「清除題目集」）；試算表上的標註保留。"""
     ensure_unlocked()
     with transaction.atomic():
+        ensure_unlocked()  # 與開始活動互相序列化（buzzer-activity-core design D11）
         qs = current_set()
         if qs is None:
             return False

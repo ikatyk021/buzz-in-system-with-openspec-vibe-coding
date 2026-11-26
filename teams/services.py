@@ -3,6 +3,9 @@
 錯誤訊息與修正提示的文字對齊 SpecKit 組的 groupService／GroupManagePanel。
 所有「讀取目前狀態再寫入」的操作都在交易中完成；SQLite 的 IMMEDIATE 交易模式
 讓交易一開始就取得寫入鎖，因此檢查與寫入之間不會被其他請求插隊。
+
+題目作答中不可變更組別或組數（buzzer-activity-core design D11）：三個寫入操作都在自己的交易內
+先呼叫 `activities.services.assert_group_change_allowed()`，與開放題目互相序列化。
 """
 
 import re
@@ -49,6 +52,13 @@ def group_overview() -> GroupOverview:
     return GroupOverview(count, groups, unassigned)
 
 
+def _assert_group_change_allowed() -> None:
+    # 在函式內 import，teams 不在模組層級依賴 activities（design D1）
+    from activities.services import assert_group_change_allowed
+
+    assert_group_change_allowed()
+
+
 def _range_error(group_count: int) -> UserErrorException:
     if group_count == 0:
         error = UserError("目前沒有可選的組別", "請先設定組數")
@@ -76,6 +86,7 @@ def set_group_count(new_count: int) -> GroupSettings:
     """調降組數時，被移除的組別若仍有成員就拒絕並列出（組數設為 0 只在全員未分配時允許）。"""
     failure = None
     with transaction.atomic():
+        _assert_group_change_allowed()
         blocking = list(
             User.objects.students()
             .filter(group_number__gt=new_count)
@@ -108,6 +119,7 @@ def set_group_count(new_count: int) -> GroupSettings:
 def assign_group(account: str, raw_group: str) -> User:
     account = normalize_account(account)
     with transaction.atomic():
+        _assert_group_change_allowed()
         student = User.objects.students().filter(account=account).first()
         if student is None:
             raise UserErrorException(
@@ -128,6 +140,7 @@ def self_select_group(student: User, raw_group: str) -> int:
     """以「仍未分配才寫入」的條件式更新避免與老師指派互相覆蓋（spec「選組以處理當下的狀態為準」）。"""
     failure = None
     with transaction.atomic():
+        _assert_group_change_allowed()
         group_count = GroupSettings.load().group_count
         if group_count == 0:
             raise UserErrorException(

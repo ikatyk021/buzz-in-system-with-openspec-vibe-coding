@@ -106,6 +106,69 @@ class SecretLeakTests(TestCase):
             self.assertNotIn(secret, log_text)
 
 
+class ActivitySecretLeakTests(TestCase):
+    """app-foundation spec「機敏資料只來自環境變數且不外洩」的搶答活動部分（buzzer-activity-core task 10.1）。
+
+    輪詢、送出、老師操作與結果端點的回應（含錯誤回應）都不得出現密碼與金鑰；活動事件紀錄不含答案內容。
+    """
+
+    def setUp(self):
+        from activities.tests.helpers import make_groups, make_question_set
+
+        self.teacher = create_teacher()
+        make_question_set(self.teacher)
+        self.members = make_groups(1, 1)
+
+    def secrets(self):
+        return [settings.SECRET_KEY, settings.STUDENT_DEFAULT_PASSWORD, settings.TEACHER_INITIAL_PASSWORD]
+
+    def test_activity_endpoints_never_contain_passwords_or_keys(self):
+        from activities.models import ActivityEvent
+        from activities.services import open_activity
+
+        teacher = Client(raise_request_exception=False)
+        login_teacher(teacher)
+        student = Client(raise_request_exception=False)
+        login_student(student, self.members[1][0].account)
+        anonymous = Client(raise_request_exception=False)
+
+        responses = [
+            teacher.get(reverse("teacher_activity")),
+            teacher.get(reverse("activity_teacher_state")),
+            teacher.post(reverse("activity_start")),
+            teacher.post(reverse("activity_start")),  # 409：已有進行中的活動
+        ]
+        question = open_activity().questions.get(position=1)
+        secret_answer = "只在送出紀錄中的答案內容"
+        responses += [
+            teacher.post(reverse("activity_open"), {"question": question.pk, "seconds": "abc"}),  # 400
+            teacher.post(reverse("activity_open"), {"question": question.pk, "seconds": "60"}),
+            student.get(reverse("student_buzzer")),
+            student.get(reverse("student_buzzer_state")),
+            student.post(reverse("student_buzzer_submit"), {"question": question.pk, "answer_0": secret_answer}),
+            student.post(reverse("student_buzzer_submit"), {"question": question.pk, "answer_0": "again"}),  # 409
+            student.post(reverse("activity_end")),  # 403
+            teacher.get(reverse("activity_teacher_state")),
+            teacher.get(reverse("activity_question_result", args=[question.pk])),  # 404：尚未結束
+            teacher.post(reverse("activity_close"), {"question": question.pk}),
+            teacher.get(reverse("activity_question_result", args=[question.pk])),
+            student.get(reverse("student_buzzer_state")),
+            anonymous.get(reverse("student_buzzer_state")),  # 401
+            teacher.post(reverse("activity_end")),
+            teacher.get(reverse("teacher_activity")),
+        ]
+        statuses = {r.status_code for r in responses}
+        self.assertTrue({200, 400, 401, 403, 404, 409} <= statuses, statuses)
+        for response in responses:
+            body = response.content.decode()
+            for secret in self.secrets():
+                self.assertNotIn(secret, body, f"{response.status_code} 回應含有機敏值")
+        events = json.dumps(list(ActivityEvent.objects.values()), default=str, ensure_ascii=False)
+        self.assertNotIn(secret_answer, events)
+        for secret in self.secrets():
+            self.assertNotIn(secret, events)
+
+
 class GoogleSecretLeakTests(QuestionTestCase):
     """app-foundation spec「機敏資料只來自環境變數且不外洩」的 Google 部分（sheets-question-import task 7.1）。
 

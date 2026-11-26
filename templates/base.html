@@ -29,7 +29,7 @@
       </div>
     </header>
     <main class="site-main{% block main_class %}{% endblock %}">
-      <h2 class="page-title">{% block page_title %}{% endblock %}</h2>
+      {% block page_heading %}<h2 class="page-title">{% block page_title %}{% endblock %}</h2>{% endblock %}
       {% include "components/messages.html" %}
       {% block content %}{% endblock %}
     </main>

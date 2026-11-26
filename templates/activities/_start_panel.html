@@ -1,0 +1,24 @@
+{# 開始活動面板（activity-control「開始活動面板」）。參數：start #}
+<section class="card stack-sm" aria-labelledby="start-panel-title">
+  <h3 class="card__title" id="start-panel-title">{{ start.button_label }}</h3>
+  {% if start.question_set %}
+    <p class="break-all">題目集：{{ start.question_set.title }}・共 {{ start.question_set.count }} 題</p>
+  {% endif %}
+  {% if start.groups %}
+    <p>參與組別：{{ start.groups|length }} 組</p>
+    <ul class="group-chips">
+      {% for group in start.groups %}<li class="group-chip">{{ group.name }}：{{ group.count }} 人</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% for problem in start.problems %}
+    <div class="error" role="alert">
+      <p class="error__message">{{ problem.message }}</p>
+      <p class="error__hint">{{ problem.hint }}</p>
+      <a class="link" href="{{ problem.link_url }}">{{ problem.link_label }}</a>
+    </div>
+  {% endfor %}
+  <form method="post" action="{% url 'activity_start' %}" data-activity-op
+        {% if start.confirm %}data-op-confirm="{{ start.confirm }}"{% endif %}>
+    <button type="submit" class="btn btn--primary" data-requires-connection{% if not start.can_start %} disabled{% endif %}>{{ start.button_label }}</button>
+  </form>
+</section>
