@@ -1,0 +1,34 @@
+{# 老師搶答活動頁的輪詢區塊。參數：view（teacher_view）、countdown。不含 CSRF 權杖（fetch 以標頭帶入，design D9） #}
+{% if view.state == "IDLE" %}
+  <div class="stack">
+    <div data-op-error></div>
+    {% if view.summary %}{% include "activities/_summary.html" with summary=view.summary %}{% endif %}
+    {% include "activities/_start_panel.html" with start=view.start %}
+  </div>
+{% else %}
+  <div class="activity-status" role="group" aria-label="活動狀態">
+    <span class="phase-badge phase-badge--{{ view.state|lower }}">{{ view.phase_label }}</span>
+    <span class="activity-status__progress">已完成 {{ view.done }}／{{ view.total }} 題</span>
+    <span class="connection-label" data-connection-label>已連線</span>
+    <form method="post" action="{% url 'activity_end' %}" class="activity-status__end" data-activity-op
+          data-op-confirm="{{ view.end_confirm }}">
+      <button type="submit" class="btn btn--danger" data-requires-connection>結束活動</button>
+    </form>
+  </div>
+  <div class="activity-layout">
+    <div class="activity-main stack">
+      <div data-op-error></div>
+      {% if view.state == "ANSWERING" %}{% include "activities/_monitor.html" with board=view.monitor %}{% endif %}
+      {% if view.state == "CLOSED" %}{% include "activities/_result_board.html" with board=view.result %}{% endif %}
+      {% if view.state == "WAITING" or view.state == "CLOSED" %}
+        {% include "activities/_open_form.html" with question=view.open_form %}
+      {% endif %}
+      {% if view.state == "CLOSED" %}
+        <form method="post" action="{% url 'activity_back_to_waiting' %}" data-activity-op>
+          <button type="submit" class="btn btn--ghost" data-requires-connection>回到等待畫面</button>
+        </form>
+      {% endif %}
+    </div>
+    <div class="activity-side">{% include "activities/_question_list.html" %}</div>
+  </div>
+{% endif %}

@@ -5,4 +5,5 @@ urlpatterns = [
     path("", include("accounts.urls")),
     path("", include("teams.urls")),
     path("", include("questions.urls")),
+    path("", include("activities.urls")),
 ]

@@ -43,12 +43,14 @@ INSTALLED_APPS = [
     "teams",
     "google_sheets",
     "questions",
+    "activities",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # 輪詢請求不儲存 session、不延長閒置時間（buzzer-activity-core design D10）
+    "core.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -75,12 +77,17 @@ TEMPLATES = [
     },
 ]
 
-# SQLite：交易一開始就取得寫入鎖，避免讀轉寫時出現 database is locked（design D9）
+# SQLite：交易一開始就取得寫入鎖，避免讀轉寫時出現 database is locked（design D9）。
+# WAL 模式讓輪詢的讀取與送出的寫入互不阻擋（buzzer-activity-core design D13）。
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": _config.database_path,
-        "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
+        "OPTIONS": {
+            "transaction_mode": "IMMEDIATE",
+            "timeout": 20,
+            "init_command": "PRAGMA journal_mode=WAL;",
+        },
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

@@ -8,6 +8,8 @@
     {% include "components/error.html" with error=error %}
     {% if user.group_number is not None %}
       <p class="student-home__group">你在第 {{ user.group_number }} 組</p>
+      {# 已分組才能進入搶答（group-management「學生首頁顯示組別狀態」） #}
+      <a class="btn btn--primary" href="{% url 'student_buzzer' %}">進入搶答</a>
     {% elif group_count == 0 %}
       <p class="student-home__state">老師尚未開放分組</p>
     {% else %}

@@ -1,0 +1,16 @@
+{# 作答中監控看板（activity-monitor「作答中監控看板」等）。參數：board（_monitor 的結果）、countdown #}
+<section class="card monitor stack-sm" aria-labelledby="monitor-title">
+  <p class="notice" role="note">作答中畫面含各組答案，請勿投影給學生</p>
+  <div class="monitor__head">
+    <h3 class="card__title" id="monitor-title">{{ board.question.title }}{% if board.question.is_group %}（題組）{% endif %}</h3>
+    {% include "activities/_countdown.html" %}
+    <form method="post" action="{% url 'activity_close' %}" data-activity-op data-op-confirm="{{ board.close_confirm }}">
+      <input type="hidden" name="question" value="{{ board.question.id }}">
+      <button type="submit" class="btn btn--danger" data-requires-connection>結束搶答</button>
+    </form>
+  </div>
+  {% include "activities/_question_body.html" with question=board.question %}
+  <p class="monitor__count">已送出 {{ board.submitted }}／{{ board.total }} 組</p>
+  {% if board.all_submitted %}<p class="status">所有組別都已送出，可提前結束搶答</p>{% endif %}
+  {% include "activities/_group_rows.html" with first_label="目前最快" %}
+</section>

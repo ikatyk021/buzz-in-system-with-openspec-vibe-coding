@@ -34,10 +34,10 @@
 
 ## Impact
 
-- **程式碼**：新增 Django app `activities`（活動、活動題目與小題、輪次、參與組別、送出紀錄與小題答案、活動事件；活動控制與送出的服務層；老師活動頁、學生搶答頁與兩個輪詢端點）；`core` 的 `/teacher/` 改由 `activities` 提供內容；`teams` 的組別服務與學生首頁加上作答中的組別鎖定；改寫 change 2 預留的 `questions/locks.py`，讓活動進行中無法變更題目集；新增一支輪詢與倒數用的原生 JavaScript 與對應 CSS。
+- **程式碼**：新增 Django app `activities`（活動、活動題目與小題、輪次、參與組別、送出紀錄與小題答案、活動事件；活動控制與送出的服務層；老師活動頁、學生搶答頁與兩個輪詢端點）；`core` 的 `/teacher/` 改由 `activities` 提供內容；`teams` 的組別服務與學生首頁加上作答中的組別鎖定；改寫 change 2 預留的 `questions/locks.py`，讓活動進行中無法變更題目集；新增三支原生 JavaScript（輪詢與倒數、學生送出、老師操作與結果對話框）與對應 CSS；`/teacher/` 原本的佔位樣板移除。
 - **相依套件**：不新增套件（輪詢與倒數以原生 JavaScript 實作）。
 - **環境變數**：不新增。
 - **資料庫**：新增 migration；SQLite 沿用 IMMEDIATE 交易模式，搶答順位與每組每題一次由交易與唯一限制保證。
-- **相依 change**：必須在 `sheets-question-import` 合併後才能實作；讀取的題目集模型與鎖定呼叫點已對齊 change 2 design D13、D14，合併後再以實際程式確認（見 tasks 第 1 組）。
+- **相依 change**：必須在 `sheets-question-import` 合併後才能實作（已合併）；讀取的題目集模型與鎖定呼叫點已對齊 change 2 design D13、D14，並以合併後的程式確認（見 tasks 第 1 組）。
 - **對齊來源**：SpecKit 組 repo `Ennn-1023/SE_project` 的 `main` 分支（commit `a47c8dd`）：`specs/002-student-buzzer/`、`specs/004-activity-control-monitor/`（P1 使用情境與活動結束摘要）、`specs/007-answer-countdown-color/`、`specs/006-teacher-nav-annotation-paging/contracts/ui-routes.md`（開始面板的連結），以及 `specs/005-sheets-writeback-csv-export/data-model.md`（開始活動時要複製的寫回目標欄位）。
 - **後續 change**：`sheets-writeback-csv-export` 讀取本 change 的有效輪次、送出紀錄與寫回目標；`activity-extras` 在本 change 的輪次與作廢欄位上加入重新開放、重啟恢復與在線人數。

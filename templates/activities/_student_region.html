@@ -1,0 +1,83 @@
+{# 學生搶答頁的輪詢區塊。參數：view（student_view）、countdown。作答中只含本組資料（student-buzzer「作答中的資訊隔離」） #}
+<div class="buzzer-top">
+  <h2 class="page-title buzzer-top__title">課堂搶答</h2>
+  <span class="team-chip">{{ view.group_label }}</span>
+  <a class="btn btn--ghost buzzer-top__home" href="{% url 'student_home' %}">回學生首頁</a>
+</div>
+
+{% if view.state == "ANSWERING" %}
+  {% with question=view.question %}
+    <section class="buzzer-answering stack-sm" aria-labelledby="answering-title">
+      <div class="answering-head">
+        <h3 class="answering-head__title" id="answering-title">{{ question.title }}{% if question.is_group %}（題組）{% endif %}</h3>
+        {% include "activities/_countdown.html" %}
+      </div>
+      {% if view.own %}
+        {% include "activities/_question_body.html" with question=question %}
+        <div class="card stack-sm" aria-labelledby="own-submitted">
+          <p class="status" id="own-submitted">本組已送出</p>
+          {% for item in view.own %}{% include "activities/_answer.html" %}{% endfor %}
+        </div>
+        <div data-op-error></div>
+      {% else %}
+        <form class="card answer-form stack-sm" method="post" action="{% url 'student_buzzer_submit' %}" data-answer-form novalidate>
+          <input type="hidden" name="question" value="{{ question.id }}">
+          <input type="hidden" name="round" value="{{ view.round }}">
+          {% if question.stem_text %}<p class="question-body__stem">{{ question.stem_text }}</p>{% endif %}
+          {% for part in question.parts %}
+            <div class="field answer-field">
+              <label for="answer-{{ forloop.counter0 }}">
+                {% if question.is_group %}<span class="part-label">{{ part.part_label }}</span>{% endif %}
+                <span class="question-body__text">{{ part.text }}</span>
+              </label>
+              <textarea class="input textarea" id="answer-{{ forloop.counter0 }}" name="answer_{{ forloop.counter0 }}" rows="3"
+                        data-answer data-part="{{ part.index }}" data-keep="q{{ question.id }}-r{{ view.round }}-p{{ part.index }}"
+                        aria-describedby="answer-{{ forloop.counter0 }}-count"></textarea>
+              <p class="text-sm answer-count" id="answer-{{ forloop.counter0 }}-count" data-answer-count>0／500 字</p>
+            </div>
+          {% endfor %}
+          <div data-op-error></div>
+          <div class="answer-submit">
+            <button type="submit" class="btn btn--primary" data-requires-connection>送出答案</button>
+            <p class="text-sm">送出後不可修改</p>
+          </div>
+        </form>
+      {% endif %}
+    </section>
+  {% endwith %}
+{% else %}
+  <div data-op-error></div>
+  {% if view.state == "NO_ACTIVITY" %}
+    <section class="card buzzer-message"><p>目前沒有進行中的活動，請等待老師開始</p></section>
+  {% elif view.state == "ENDED" %}
+    <section class="card buzzer-message"><p>活動已結束，感謝參與</p></section>
+  {% elif view.state == "UNGROUPED" %}
+    <section class="card buzzer-message"><p>你尚未被分配到組別，請聯絡老師</p></section>
+  {% elif view.state == "WAITING" %}
+    <section class="card buzzer-message"><p>等待老師開放題目</p></section>
+  {% elif view.state == "CLOSED" %}
+    <section class="card stack-sm" aria-labelledby="reveal-title">
+      <h3 class="card__title" id="reveal-title">{{ view.question.title }}結果</h3>
+      {% if view.own_status == "WON" %}
+        <p class="own-result own-result--won">本組搶答成功</p>
+      {% elif view.own_status == "LOST" %}
+        <p class="own-result">本組未成功</p>
+      {% else %}
+        <p class="own-result">本組未送出，搶答未成功</p>
+      {% endif %}
+      {% if not view.rows %}<p class="status">本題無組別送出答案</p>{% endif %}
+      <ol class="group-rows">
+        {% for row in view.rows %}
+          <li class="group-row{% if row.rank == 1 %} group-row--first{% endif %}{% if row.is_own %} group-row--own{% endif %}">
+            <div class="group-row__head">
+              <span class="group-row__rank" aria-label="第 {{ row.rank }} 名">{{ row.rank }}</span>
+              <span class="group-row__name">{{ row.group_name }}</span>
+              {% if row.rank == 1 %}<span class="badge">搶答成功</span>{% endif %}
+            </div>
+            {% for item in row.answers %}{% include "activities/_answer.html" %}{% endfor %}
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+{% endif %}

@@ -7,11 +7,13 @@
 from functools import wraps
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.cache import add_never_cache_headers
 
 from .errors import UserError
+from .middleware import mark_poll
 
 TEACHER = "TEACHER"
 STUDENT = "STUDENT"
@@ -49,6 +51,44 @@ def _guard(view, role=None):
         return response
 
     return wrapper
+
+
+def poll_endpoint(role, *, poll=None):
+    """輪詢與畫面內操作（fetch）用的端點（buzzer-activity-core design D10）。
+
+    與 `teacher_required`／`student_required` 相同在伺服器端檢查角色，但以 JSON 回報：
+    未登入或登入已失效回 401（附登入頁網址，前端據此導向），角色不符回 403。不使用 messages，
+    因此不會為了顯示提示而寫入 session。`poll` 為 None 時 GET 請求視為輪詢：不儲存 session、
+    不延長閒置時間（`core.middleware.SessionMiddleware`）；明確傳入 False 時一律照常儲存。
+    """
+
+    def decorator(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            is_poll = request.method == "GET" if poll is None else poll
+            if is_poll:
+                mark_poll(request)
+            user = request.user
+            if not user.is_authenticated:
+                response = JsonResponse(
+                    {
+                        "error": {"message": "登入已逾時或尚未登入", "hint": "請重新登入"},
+                        "login_url": reverse("login"),
+                    },
+                    status=401,
+                )
+            elif user.role != role:
+                response = JsonResponse(
+                    {"error": {"message": FORBIDDEN_TEXT[role], "hint": FORBIDDEN_HINT}}, status=403
+                )
+            else:
+                response = view(request, *args, **kwargs)
+            add_never_cache_headers(response)
+            return response
+
+        return wrapper
+
+    return decorator
 
 
 def login_required(view):

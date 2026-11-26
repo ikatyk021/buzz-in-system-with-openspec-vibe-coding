@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{# 學生搶答頁（student-buzzer、answer-countdown、live-sync spec；design D8、D9）。標題列在輪詢區塊內 #}
+{% block title %}課堂搶答｜課程搶答系統{% endblock %}
+{% block page_heading %}{% endblock %}
+{% block content %}
+  <div class="connection-banner" data-connection-banner role="status" hidden>連線中斷，正在重新連線，請稍後再送出</div>
+  <div class="buzzer-page" data-live-sync data-role="student"
+       data-state-url="{% url 'student_buzzer_state' %}" data-version="{{ version }}"
+       data-server-now="{{ server_now }}" data-csrf="{{ csrf_token }}">
+    <div data-live-region>{% include "activities/_student_region.html" %}</div>
+  </div>
+{% endblock %}
+{% block after_body %}
+  <script src="{% static 'js/live-sync.js' %}" defer></script>
+  <script src="{% static 'js/student-buzzer.js' %}" defer></script>
+{% endblock %}

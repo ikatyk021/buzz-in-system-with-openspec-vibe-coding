@@ -5,8 +5,8 @@
 - 動機與範圍見 `proposal.md`；行為規格見 `specs/`（新增 `activity-control`、`activity-monitor`、`student-buzzer`、`answer-countdown`、`live-sync`；修改 `teacher-navigation`、`group-management`、`user-auth`）。
 - 專案層級決定沿用 `foundation-auth-groups` design D1：Django 5.2、SQLite（`transaction_mode = "IMMEDIATE"`、`timeout = 20`）、伺服器端樣板、只在本機以 `runserver` 執行、即時同步採每 0.5 秒輪詢。
 - 既有程式可直接沿用：`core/errors.py`（`UserError`、`UserErrorException`）、`core/permissions.py`（`teacher_required`、`student_required`）、`core/context_processors.py` 的 `TEACHER_NAV`、`templates/teacher_base.html`、`static/js/confirm.js`、`static/css/tokens.css`（已含 007 的 `--connection-banner-h`、`--answering-head-h`）與 `app.css`（`html`、`body` 已是 `overflow-x: clip`）。組別是 `accounts.User.group_number`（1–N 或空）與 `teams.GroupSettings.group_count`。
-- 題目集由 `sheets-question-import`（change 2，app `questions`）提供，與本 change 同時規劃。D2 的對照表與 D11 的鎖定呼叫點已對齊 change 2 design D13、D14（命名與 SpecKit 003 `data-model.md` 相同）；change 2 合併後，再以實際程式確認一次（tasks 1.2）。
-- 對齊來源：SpecKit `main` 分支 commit `a47c8dd` 的 002、004、007 規格與前端畫面文字；寫回目標欄位取自 005 `data-model.md` §1.1–1.2。
+- 題目集由 `sheets-question-import`（change 2，app `questions`）提供，已合併進 `main`。D2 的對照表與 D11 的鎖定呼叫點已以合併後的程式確認（tasks 1.2）：模型與欄位名稱和 change 2 design D13 相同；`question_set_lock_error()` 只在三個服務的開頭呼叫，交易內的第二次檢查由本 change 補上（D11）。
+- 對齊來源：SpecKit `main` 分支 commit `a47c8dd` 的 002、004、007 規格與前端畫面文字；寫回目標欄位取自 005 `data-model.md` §1.1–1.2。實作前再次比對，SpecKit `main` 與 `a47c8dd` 相同（tasks 1.3）。
 
 ## Goals / Non-Goals
 
@@ -31,11 +31,12 @@
 activities/
   models.py          # D2 的資料表
   clock.py           # now()：測試可替換的時間來源
+  countdown.py       # 倒數規則的 Python 版本（D12）
   services.py        # 開始活動、開放、結束、回到等待、結束活動、到期結算、送出、鎖定檢查
-  views_model.py     # 組出老師畫面與學生畫面的資料（StudentView、TeacherView）
+  views_model.py     # 組出老師畫面與學生畫面的資料（student_view、teacher_view）
   views.py           # 頁面、輪詢端點、操作端點
   urls.py
-  templates/activities/   # 老師頁、學生頁與各區塊片段
+templates/activities/        # 老師頁、學生頁與各區塊片段（與其他 app 相同放在 repo 根目錄的 templates/）
 static/js/live-sync.js       # 輪詢、片段替換、斷線提示、倒數（兩頁共用）
 static/js/student-buzzer.js  # 字數計數、送出
 static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
@@ -63,7 +64,7 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 - **作答格位置存在 `ActivityQuestionPart.answer_cell`、寫回目標存在 `Activity`**：與 SpecKit 005 §1.1–1.2 相同，change 4 直接讀取。`question_key`＋`part_index` 用來回查試算表上的標註。
 - **送出存組別編號而非外鍵**：組別在本專案只是 `User.group_number`，沒有組別資料表；送出時記下當下的編號，之後學生改組不影響紀錄。
 
-**題目集對照（change 2 design D13；tasks 1.2 以合併後的程式再確認）**：
+**題目集對照（change 2 design D13；tasks 1.2 已以合併後的 `questions/models.py` 確認）**：
 
 | 本 change 複製到 | 來源（app `questions`） |
 |---|---|
@@ -89,7 +90,7 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 | 操作 | 允許的階段 | 已達目標時（視為成功、不改資料） | 其他情況的拒絕訊息 |
 |---|---|---|---|
 | 開放 `open(q, seconds)` | 等待開放、已結束（q 為未開放） | q 已是作答中的題目 | 作答中其他題：「目前第 X 題作答中，請先結束搶答再開放其他題目」；q 已結束：「此題已結束，不能再次開放」「請選擇其他題目」；秒數：「作答秒數須為 5～600 的整數」「例如 60」 |
-| 結束搶答 `close(q)` | 作答中且目前題目為 q | q 已結束（含時間到先發生） | q 不是目前題目也未結束：說明目前階段 |
+| 結束搶答 `close(q)` | 作答中且目前題目為 q | q 已結束（含時間到或另一個裝置的結束活動先發生） | q 不是目前題目也未結束：說明目前階段 |
 | 回到等待 `back_to_waiting()` | 已結束 | 已在等待開放 | 說明目前階段 |
 | 結束活動 `end()` | 等待開放、作答中、已結束 | 活動已結束 | 沒有活動：「目前沒有進行中的活動」 |
 
@@ -160,7 +161,8 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 - `version` 是畫面資料（D7 的 view model，不含目前時間）的雜湊，而不是 HTML 的雜湊：倒數文字由前端計算、CSRF 權杖每次產生的值都不同，若用 HTML 雜湊會每次都替換，打斷學生正在輸入的答案（`live-sync`「同步不打斷正在輸入的內容」）。
 - 首次載入的頁面直接以伺服器端產生的完整 HTML 呈現（含當下的倒數文字與顏色），不必等第一次輪詢，因此重新整理時剩 3 秒會直接顯示橘色。
 - 送出答案與所有老師操作都用 `fetch` POST，CSRF 權杖由頁面中的 `<meta>` 帶入 `X-CSRFToken` 標頭（片段中的表單因此不需要權杖）。成功時立即再輪詢一次；失敗時以既有錯誤元件顯示「原因＋修正方式」並保留輸入。送出期間按鈕停用並顯示「送出中…」（老師端「處理中…」）。
-- 確認視窗沿用 `window.confirm`；確認文字由伺服器依當下狀態放在按鈕的 `data-confirm`（例如結束活動時的未開放題數），隨片段一起更新。
+- 確認視窗沿用 `window.confirm`；確認文字由伺服器依當下狀態放在表單的 `data-op-confirm`（例如結束活動時的未開放題數），隨片段一起更新。不用既有的 `data-confirm`，因為 `confirm.js` 也會攔截同一個送出事件，會重複詢問。
+- 替換區塊時保留帶有 `data-keep` 的輸入內容與游標（鍵值含題目與輪次，換題時不會帶入）、`<details data-keep-open>` 的展開狀態，以及 8 秒內顯示的操作錯誤（例如「本題搶答已結束」後畫面立即換成結果，錯誤仍看得到）。
 - 斷線判定：連續 2 次輪詢失敗（網路錯誤、逾時或 5xx）就顯示斷線提示列並停用送出與操作，之後持續每 0.5 秒重試；任一次成功即移除提示並以最新狀態替換畫面。分頁切回前景（`visibilitychange`）時立即輪詢並重算倒數。
 - 已結束題目的結果以 `<dialog>` 顯示，內容由結果端點取得，不在輪詢區塊內，所以不會被替換掉。
 
@@ -169,13 +171,13 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 ### D10. 輪詢不寫 session；登入失效時回到登入頁
 
 - 新增 `core.middleware.SessionMiddleware`（繼承 Django 的版本）取代設定中的原生 middleware：請求被標記為輪詢時，回應階段不儲存 session、不重設 cookie。因此輪詢不延長閒置時間（`user-auth`「閒置逾時」），也不寫資料庫。
-- 輪詢與 fetch 端點使用新的裝飾器 `poll_endpoint(role)`：標記為輪詢（只限 GET 輪詢）、加上 no-store；未登入或 session 已過期時回 JSON 401（含登入頁網址），角色不符回 JSON 403（「此功能僅限老師使用」／「此頁僅限學生使用」），不使用會寫入 messages 的重新導向。前端收到 401 就導向登入頁。
+- 輪詢與 fetch 端點使用新的裝飾器 `poll_endpoint(role, *, poll=None)`：標記為輪詢（預設 GET 視為輪詢；結果對話框端點傳入 `poll=False`）、加上 no-store；未登入或 session 已過期時回 JSON 401（含登入頁網址），角色不符回 JSON 403（「此功能僅限老師使用」／「此頁僅限學生使用」），不使用會寫入 messages 的重新導向。前端收到 401 就導向登入頁。
 - 送出與老師操作屬於使用者操作，照常儲存 session（重新計算閒置時間）。
 
 ### D11. 鎖定檢查放在服務層的交易內
 
 - 題目集鎖定沿用 change 2 預留的呼叫點（change 2 design D14）：改寫 `questions/locks.py` 的 `question_set_lock_error()`，有未結束的活動時回傳 `UserError("搶答活動進行中，無法變更題目集", "請先結束活動")`，否則回傳 `None`。change 2 已在「確認匯入」「重新匯入」「清除題目集」的服務開頭呼叫它，拒絕時資料不變。
-- 確認匯入在開頭檢查之後還要呼叫 Google（數秒），期間老師若在另一個分頁開始活動，開頭的檢查就攔不到。因此在「以新題目集取代舊題目集」與「清除題目集」的資料庫交易內再呼叫一次 `question_set_lock_error()`；若 change 2 合併後的程式只在開頭呼叫，tasks 4.7 補上交易內的這一次。
+- 確認匯入在開頭檢查之後還要呼叫 Google（數秒），期間老師若在另一個分頁開始活動，開頭的檢查就攔不到。因此在「以新題目集取代舊題目集」（`questions.services.confirm`）與「清除題目集」（`clear_question_set`）的資料庫交易內再呼叫一次 `ensure_unlocked()`（change 2 合併後的程式只在開頭呼叫，由 tasks 4.7 補上）。交易內被拒時，確認匯入已寫到試算表的標註保留、草稿回到未確認，與 change 2 其他確認失敗的處理相同。
 - `activities.services.assert_group_change_allowed()`：先到期結算，再檢查是否有題目作答中，是則丟出「搶答作答中，請於本題結束後再調整組別」（409）。由 `teams.services` 的 `set_group_count`、`assign_group`、`self_select_group` 在各自的交易內呼叫。
 - 因為檢查與變更在同一個 IMMEDIATE 交易內，「老師剛好在改組的同時開放題目」也會被序列化：先到者完成後，後到者看到的是新狀態。
 
@@ -183,12 +185,12 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 
 - 共用樣板片段 `_countdown.html`：`<div class="countdown" data-phase="normal|urgent|expired" data-ends-at="…" data-expired-text="…">`，內含「剩餘時間」標籤與 `role="timer" aria-live="off"` 的數值。學生頁的歸零文字為「時間到，等待結果」，老師看板為「時間到，結算中」。
 - 計算規則只在 `live-sync.js` 寫一次（兩端共用，`URGENT_SEC = 10`）：`remainingMs = max(0, endsAt − (Date.now() + offset))`、`remainingSec = ceil(remainingMs / 1000)`；`remainingMs = 0` → expired；`remainingSec ≤ 10` → urgent；其餘 normal。每 250 ms 更新一次。`offset` 由每次輪詢的 `server_now` 與請求來回的中點估算。伺服器首次產生頁面時以相同規則算出初始文字與 `data-phase`（Python 版本，與 JS 以同一組測試案例驗證）。
-- 樣式：`.countdown-value { color: var(--color-primary) }`、`.countdown[data-phase="urgent"] .countdown-value { color: var(--color-accent) }`；不新增色彩。
+- 樣式：`.countdown__value { color: var(--color-primary) }`、`.countdown[data-phase="urgent"] .countdown__value { color: var(--color-accent) }`；不新增色彩。
 - 學生作答頁的 `.answering-head`（題號＋倒數）為 `position: sticky; top: var(--answering-sticky-top, 0)`、不透明背景，`z-index` 低於斷線提示列；斷線提示列固定高度 `var(--connection-banner-h)`，顯示時在 `<body>` 加上 class，讓 `--answering-sticky-top` 變成提示列高度；作答框設 `scroll-margin-top: var(--answering-head-h)`，聚焦時不被固定列遮住。
 
 ### D13. SQLite 改用 WAL 模式
 
-在 `DATABASES` 的 `OPTIONS` 加上 `init_command = "PRAGMA journal_mode=WAL;"`（Django 5.1 起支援）。WAL 讓讀取不會擋住寫入、寫入也不會擋住讀取：每秒約 22 次輪詢讀取時，送出與老師操作不必等讀取結束。`.gitignore` 加入 `*.sqlite3-wal`、`*.sqlite3-shm`。
+在 `DATABASES` 的 `OPTIONS` 加上 `init_command = "PRAGMA journal_mode=WAL;"`（Django 5.1 起支援）。WAL 讓讀取不會擋住寫入、寫入也不會擋住讀取：每秒約 22 次輪詢讀取時，送出與老師操作不必等讀取結束。`.gitignore` 既有的 `*.sqlite3-*` 已涵蓋 `-wal`、`-shm` 檔，不需新增。
 
 *替代方案*：維持預設的 rollback journal —— 寫入在提交時必須等所有讀取結束，輪詢越多送出越慢，不採用。
 
@@ -203,7 +205,6 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 
 ## Risks / Trade-offs
 
-- [change 2 在合併前仍可能調整模型或鎖定呼叫點] → tasks 1.2 以合併後的程式比對 D2、D11 並更新本文件；只影響 `start_activity` 的讀取、`questions/locks.py` 與測試資料。
 - [到期即結算依賴「有請求進來」] → 所有讀寫路徑都先結算；`closed_at` 記為結束時間點，結果與即時結束相同；測試涵蓋沒有人在線的情況。
 - [伺服器在作答中重新啟動時，本 change 會讓題目照常繼續，與 SpecKit「捨棄該題送出、回到等待開放」不同] → 這是 D1 規劃中 `activity-extras` 的範圍；在那之前 README 註明 Demo 期間不要重新啟動伺服器。
 - [每秒約 22 次輪詢請求] → 輪詢只讀、不寫 session（D10）、SQLite 使用 WAL（D13）、版本不變時前端不重繪；README 人工驗證以 10 個分頁同時開啟檢查 1 秒內同步。
@@ -213,7 +214,7 @@ static/js/teacher-activity.js# 老師操作、確認視窗、結果對話框
 
 ## Migration Plan
 
-1. 等 `sheets-question-import` 合併進 `main` 後，把 `main` 合併到本 branch，依 tasks 1 對齊題目集模型。
+1. 把已含 `sheets-question-import` 的 `main` 合併到本 branch，依 tasks 1 對齊題目集模型（已完成）。
 2. 新增 `activities` 的 migration（只有新資料表，不修改既有資料表）；`settings.py` 的 middleware 與 SQLite 選項變更不需要資料遷移。
 3. 既有資料庫執行 `python manage.py migrate` 即可；要重來則刪除 SQLite 檔（含 `-wal`、`-shm`）後重跑 README 的初始化步驟。
 4. 回滾：還原本 branch 的變更並刪除資料庫重建（本機示範用，沒有需要保留的正式資料）。

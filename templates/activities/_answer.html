@@ -1,0 +1,15 @@
+{# 一個小題的答案：純文字、保留換行；超過 6 行時可展開／收合（activity-monitor「答案與組名以純文字顯示」）。參數：item #}
+<div class="answer-item">
+  {% if item.part_label %}<span class="part-label">{{ item.part_label }}</span>{% endif %}
+  {% if item.preview %}
+    <details class="answer-more" data-keep-open="{{ item.key }}">
+      <summary>
+        <span class="answer answer--preview">{{ item.preview }}</span>
+        <span class="answer-more__toggle"><span class="answer-more__open">展開完整答案</span><span class="answer-more__close">收合答案</span></span>
+      </summary>
+      <p class="answer">{{ item.answer }}</p>
+    </details>
+  {% else %}
+    <p class="answer">{{ item.answer }}</p>
+  {% endif %}
+</div>

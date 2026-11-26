@@ -1,0 +1,22 @@
+{# 本場題目清單與狀態（activity-monitor「題目清單與進度」「查看已結束題目的結果」）。參數：view #}
+<section class="card" aria-labelledby="question-list-title">
+  <h3 class="card__title" id="question-list-title">本場題目</h3>
+  <ol class="activity-questions">
+    {% for q in view.questions %}
+      <li class="activity-question{% if q.selected %} is-selected{% endif %}">
+        <span class="activity-question__title">{{ q.title }}{% if q.is_group %}（題組）{% endif %}</span>
+        <span class="activity-question__status status-text--{{ q.status|lower }}">{{ q.status_text }}</span>
+        {% if q.selectable %}
+          {% if q.selected %}
+            <span class="text-sm" aria-current="true">開放表單中</span>
+          {% else %}
+            <a class="link" href="{% url 'teacher_activity' %}?q={{ q.id }}">選擇此題</a>
+          {% endif %}
+        {% endif %}
+        {% if q.viewable %}
+          <button type="button" class="btn btn--ghost btn--sm" data-show-result="{% url 'activity_question_result' q.id %}">查看結果</button>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</section>

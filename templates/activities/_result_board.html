@@ -1,0 +1,7 @@
+{# 結果看板（activity-monitor「結果看板」）。參數：board（result_board 的結果）、in_dialog（對話框內為 True，標題由對話框提供） #}
+<section class="card result-board stack-sm"{% if not in_dialog %} aria-labelledby="result-title-{{ board.question_id }}"{% endif %}>
+  {% if not in_dialog %}<h3 class="card__title" id="result-title-{{ board.question_id }}">{{ board.title }}</h3>{% endif %}
+  <p>結束原因：{{ board.reason }}</p>
+  {% if board.empty %}<p class="status">本題無組別送出答案</p>{% endif %}
+  {% include "activities/_group_rows.html" with first_label="搶答成功" %}
+</section>

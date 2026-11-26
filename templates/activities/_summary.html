@@ -1,0 +1,15 @@
+{# 活動結束摘要（activity-control「活動結束摘要與開始新活動」）。參數：summary #}
+<section class="card" aria-labelledby="summary-title">
+  <h3 class="card__title" id="summary-title">活動已結束：共 {{ summary.total }} 題，已完成 {{ summary.done }} 題</h3>
+  <ol class="activity-questions">
+    {% for row in summary.rows %}
+      <li class="activity-question">
+        <span class="activity-question__title">{{ row.title }}{% if row.is_group %}（題組）{% endif %}</span>
+        <span class="activity-question__status">{{ row.text }}</span>
+        {% if row.viewable %}
+          <button type="button" class="btn btn--ghost btn--sm" data-show-result="{% url 'activity_question_result' row.id %}">查看結果</button>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+</section>

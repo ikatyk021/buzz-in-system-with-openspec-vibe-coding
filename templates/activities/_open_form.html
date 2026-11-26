@@ -1,0 +1,19 @@
+{# 選題開放搶答（activity-control「選題開放搶答」「作答秒數驗證」）。參數：question（question_item 或 None）、view #}
+{% if question %}
+  <section class="card stack-sm" aria-labelledby="open-form-title">
+    <h3 class="card__title" id="open-form-title">{{ question.title }}{% if question.is_group %}（題組）{% endif %}</h3>
+    {% include "activities/_question_body.html" with question=question %}
+    <form method="post" action="{% url 'activity_open' %}" class="open-form" data-activity-op>
+      <input type="hidden" name="question" value="{{ question.id }}">
+      <div class="field open-form__seconds">
+        <label for="open-seconds">作答秒數</label>
+        <input class="input" id="open-seconds" name="seconds" value="60" inputmode="numeric" autocomplete="off"
+               data-keep="seconds-{{ question.id }}" aria-describedby="open-seconds-hint">
+        <p class="text-sm" id="open-seconds-hint">5～600 秒</p>
+      </div>
+      <button type="submit" class="btn btn--primary" data-requires-connection>開始搶答</button>
+    </form>
+  </section>
+{% elif view.all_done %}
+  <p class="status">本場題目已全部完成，可結束活動</p>
+{% endif %}

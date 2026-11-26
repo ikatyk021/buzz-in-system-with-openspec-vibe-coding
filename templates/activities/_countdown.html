@@ -1,0 +1,8 @@
+{# 作答倒數（answer-countdown spec、design D12）。參數：countdown（countdown_state 的結果）。live-sync.js 每 250 ms 依同一規則更新 #}
+{% if countdown %}
+  <div class="countdown" data-countdown data-phase="{{ countdown.phase }}" data-ends-at="{{ countdown.ends_at_ms }}"
+       data-expired-text="{{ countdown.expired_text }}">
+    <span class="countdown__label">剩餘時間</span>
+    <span class="countdown__value" role="timer" aria-live="off" data-countdown-value>{{ countdown.text }}</span>
+  </div>
+{% endif %}
