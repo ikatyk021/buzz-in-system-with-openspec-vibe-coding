@@ -75,9 +75,9 @@
 
 - [x] 10.1 擴充 `core/tests/test_secrets.py`：輪詢、送出、老師操作與結果端點的回應中都不得出現測試時產生的密碼與金鑰；並檢查活動事件紀錄不含答案內容。驗證：測試通過。
 - [x] 10.2 README：「目前完成」加入本 change；新增「搶答活動 Demo 流程」（匯入題目 → 學生分組 → 開始活動 → 開放 → 送出 → 結束 → 下一題 → 結束活動），並註明 Demo 期間不要重新啟動伺服器（重新啟動的處理在 `activity-extras`，design Risks）；彙整 7.4、8.3、9.2、9.3、9.4 的人工驗證清單為一節。驗證：依 README 從全新資料庫完成整個 Demo 流程。
-- [ ] 10.3 執行 `python manage.py test` 與 `openspec validate buzzer-activity-core --strict`，記錄結果；交由使用者依 README 人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
+- [x] 10.3 執行 `python manage.py test` 與 `openspec validate buzzer-activity-core --strict`，記錄結果；交由使用者依 README 人工驗證清單操作。驗證：自動測試全數通過，使用者回報人工驗證結果。
   - 自動驗證結果（2026-11-26）：`python manage.py test` 394 個測試全數通過；`openspec validate buzzer-activity-core --strict` 通過。待使用者依 README「人工驗證清單（buzzer-activity-core）」操作並回報。
-- [ ] 10.4 經使用者確認後在本 branch commit；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 002、004 P1、007，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
+- [x] 10.4 經使用者確認後在本 branch commit；再經確認後推送，並提供 PR 標題與內容（說明對應 SpecKit 002、004 P1、007，結尾附 Claude Code 標記）供使用者在 GitHub 網頁建立 PR。驗證：使用者在 GitHub 上看到該 PR。
 
 ## Workflow follow-up
 
